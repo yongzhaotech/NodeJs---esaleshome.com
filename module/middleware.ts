@@ -15,6 +15,7 @@ const LANG_LABELS = require('../js/language').label(),
 		'https://react.app.test': true,
 		'http://localhost:3001': true,
 		'https://nextjs.app.test': true,
+		'https://host.app.test': true,
 		'http://192.168.2.32:3000': true,
 		'http://localhost:5173': true
 	};
