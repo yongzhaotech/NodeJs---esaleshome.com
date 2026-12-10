@@ -1,9 +1,8 @@
 'use strict';
+import 'dotenv/config';
 import express, { type Express, type Router } from 'express';
 import { mysql as sql } from './utils';
 import oidcProvider from './module/oidc-provider';
-
-require('dotenv').config();
 
 const cookieParser = require('cookie-parser'),
 	multer = require('multer'),

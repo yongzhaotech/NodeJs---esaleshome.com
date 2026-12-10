@@ -16,7 +16,7 @@ import {
 } from '../utils';
 import { verifyPassword } from '../utils/password';
 
-// Local-only learning provider: one SPA client, in-memory codes, and an ephemeral signing key.
+// Local-only learning provider: one SPA client and authorization codes stored in MySQL.
 
 interface Account {
 	id: number | string;

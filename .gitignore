@@ -1,3 +1,4 @@
 node_modules/
 npm-debug.log*
 dist/
+file/oidc-signing-private.pem

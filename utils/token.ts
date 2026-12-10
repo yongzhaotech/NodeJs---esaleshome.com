@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import { sign, verify, type JwtPayload } from 'jsonwebtoken';
-import { generateKeyPairSync, randomBytes, randomUUID, createPublicKey, verify as verifySignature, type JsonWebKey } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID, verify as verifySignature, type JsonWebKey } from "node:crypto";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { jwtConfig } from '../constants';
 import { hashSha256, type QueryResponse, mysql } from '.';
 
@@ -63,11 +65,48 @@ type Account = {
     access_level: number | string;
 }
 
-const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const signingKeyPath = resolve(
+    process.env.OIDC_SIGNING_PRIVATE_KEY_PATH || resolve(process.cwd(), 'file', 'oidc-signing-private.pem')
+);
 
-const signingKeyId = randomBytes(12).toString('base64url');
+const loadOrCreateSigningKey = () => {
+    mkdirSync(dirname(signingKeyPath), { recursive: true });
+
+    if (!existsSync(signingKeyPath)) {
+        const { privateKey: generatedKey } = generateKeyPairSync('rsa', {
+            modulusLength: 2048,
+            publicKeyEncoding: { type: 'spki', format: 'pem' },
+            privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        });
+        let fileDescriptor: number | undefined;
+        try {
+            // Exclusive creation means simultaneous server starts never replace an existing key.
+            fileDescriptor = openSync(signingKeyPath, 'wx', 0o600);
+            writeFileSync(fileDescriptor, generatedKey, 'utf8');
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+        } finally {
+            if (fileDescriptor !== undefined) closeSync(fileDescriptor);
+        }
+    }
+
+    const privateKey = createPrivateKey(readFileSync(signingKeyPath));
+    if (privateKey.asymmetricKeyType !== 'rsa' || (privateKey.asymmetricKeyDetails?.modulusLength ?? 0) < 2048) {
+        throw new Error(`OIDC signing key must be an RSA key of at least 2048 bits: ${signingKeyPath}`);
+    }
+    return { privateKey, publicKey: createPublicKey(privateKey) };
+};
+
+const { privateKey, publicKey } = loadOrCreateSigningKey();
 
 const publicJwk = publicKey.export({ format: 'jwk' });
+if (typeof publicJwk.n !== 'string' || typeof publicJwk.e !== 'string') {
+    throw new Error('Could not export the OIDC signing public key');
+}
+// RFC 7638 RSA thumbprint: stable key ID across restarts and public in JWKS.
+const signingKeyId = createHash('sha256')
+    .update(JSON.stringify({ e: publicJwk.e, kty: 'RSA', n: publicJwk.n }))
+    .digest('base64url');
 
 export { publicKey };
 
