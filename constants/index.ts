@@ -1,7 +1,7 @@
 type CookieOptions = {
     httpOnly: boolean;
     secure: boolean;
-    sameSite: 'strict';
+    sameSite: 'strict' | 'lax';
     domain: '.app.test',  // <-- Shares the cookie across all *.app.test subdomains
     path: '/',
 };
@@ -11,6 +11,7 @@ export const AUTH_STATUS = {
     AUTH_REQUIRED: 'AUTH_REQUIRED',
     TOKEN_EXPIRED: 'TOKEN_EXPIRED',
     INVALID_TOKEN: 'INVALID_TOKEN',
+    SERVER_ERROR: 'SERVER_ERROR'
 } as const;
 
 export type AuthStatus = typeof AUTH_STATUS[keyof typeof AUTH_STATUS];
@@ -29,6 +30,14 @@ const COOKIE_OPTIONS: CookieOptions = {
     path: '/',
 };
 
+const OPAQUE_SESSION_COOKIE_OPTIONS: CookieOptions = {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    domain: '.app.test',
+    path: '/',
+};
+
 const accessTokenExpiresIn = '15m';
 
 const refreshTokenMaxAge = 7 * 24 * 60 * 60 * 1000;
@@ -39,7 +48,11 @@ const secret = process.env.JWT_SECRET as string;
 
 const refreshSecret = process.env.JWT_REFRESH_SECRET as string;
 
-export const sessionLifeTime = refreshTokenMaxAge; 
+export const sessionLifeTime = refreshTokenMaxAge;
+
+const refreshBeforeExpiryMs = 30_000;
+
+const accessTokenLifetimeSeconds = 5 * 60;
 
 export const jwtConfig = {
     accessTokenExpiresIn,
@@ -47,7 +60,10 @@ export const jwtConfig = {
     refreshTokenExpiresIn,
     secret,
     refreshSecret,
-    COOKIE_OPTIONS
+    COOKIE_OPTIONS,
+    OPAQUE_SESSION_COOKIE_OPTIONS,
+    refreshBeforeExpiryMs,
+    accessTokenLifetimeSeconds,
 } as const;
 
 export const Auth: AuthStatusResponse = {
@@ -55,4 +71,11 @@ export const Auth: AuthStatusResponse = {
     [AUTH_STATUS.AUTH_REQUIRED]: { status: 401, message: { error: 'Authentication required', code: 'AUTH_REQUIRED' } },
     [AUTH_STATUS.TOKEN_EXPIRED]: { status: 403, message: { error: 'Token expired', code: 'TOKEN_EXPIRED' } },
     [AUTH_STATUS.INVALID_TOKEN]: { status: 401, message: { error: 'Invalid token', code: 'INVALID_TOKEN' } },
+    [AUTH_STATUS.SERVER_ERROR]: { status: 500, message: { error: 'Server error', code: 'SERVER_ERROR' } },
+};
+
+export const Clients: Record<string, string> = {
+    'nextjs-app': 'Next.js App',
+    'react-app': 'React App',
+    'micro-frontend-host': 'Micro Frontend Host'
 };

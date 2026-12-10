@@ -25,7 +25,8 @@ const oidcPaths = new Set([
 	'/token',
 	'/jwks',
 	'/userinfo',
-	'/profile'
+	'/profile',
+	'/auth/status'
 ]);
 
 type Language = 'en' | 'cn';
