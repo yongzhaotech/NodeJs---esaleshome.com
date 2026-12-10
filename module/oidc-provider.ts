@@ -1,8 +1,19 @@
-import { createHash, generateKeyPairSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { Router, urlencoded, type Request, type Response } from 'express';
-import { sign, verify, type JwtPayload } from 'jsonwebtoken';
-import { jwtConfig } from '../constants';
-import { hashSha256, mysql as sql, type QueryResponse } from '../utils';
+import { verify, type JwtPayload } from 'jsonwebtoken';
+import { jwtConfig, Auth, Clients } from '../constants';
+import {
+	hashSha256,
+	mysql as sql,
+	type QueryResponse,
+	saveTokens,
+	issueTokenSet,
+	jwks,
+	getStoredTokens,
+	validateIdToken,
+	getAccessTokenClaims,
+	deleteStoredTokens
+} from '../utils';
 import { verifyPassword } from '../utils/password';
 
 // Local-only learning provider: one SPA client, in-memory codes, and an ephemeral signing key.
@@ -37,86 +48,21 @@ interface AuthorizationCodeRecord {
 	nonce: string | null;
 }
 
+interface MiddlewareRequest extends Request {
+	cookies: {
+		session_id?: string;
+		'access-token'?: string;
+		'refresh-token'?: string;
+	}
+}
+
 const issuer = process.env.ISSUER_BASE_URL as string;
-const clientIds = new Set(['esales_home_learning', 'nextjs-project']);
-const redirectUris = new Set(['https://react.app.test/ads/dashboard', 'https://nextjs.app.test/api/auth/callback']);
-const supportedScopes = new Set(['openid', 'profile', 'email', 'api.read', 'access_level']);
-const accessTokenAudience = 'esaleshome-api';
-const authorizationCodeLifetimeMs = 60_000;
-const accessTokenLifetimeSeconds = 15 * 60;
-const refreshTokenLifetimeMs = 7 * 24 * 60 * 60 * 1000;
+const clientIds = new Set(process.env.AUTH_CLIENT_IDS?.split(/\s+/) ?? []);
+const redirectUris = new Set(process.env.AUTH_REDIRECT_URLS?.split(/\s+/) ?? []);
+const supportedScopes = new Set(process.env.AUTH_SUPPORTED_SCOPES?.split(/\s+/) ?? []);
 const expressUrlEncoded = urlencoded({ extended: false });
-const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const signingKeyId = randomBytes(12).toString('base64url');
-const publicJwk = publicKey.export({ format: 'jwk' });
-const formActions = new Set(['https://auth.app.test', 'https://react.app.test', 'https://nextjs.app.test']);
-
+const formActions = new Set(process.env.AUTH_FORM_ACTIONS?.split(/\s+/) ?? []);
 const router = Router();
-
-const issueTokenSet = async (account: Account, clientId: string, scope: string, nonce?: string | null) => {
-	const issuedAt = Math.floor(Date.now() / 1000);
-	const userName = `${account.first_name} ${account.last_name}`.trim();
-	const grantedScopes = new Set(scope.split(' '));
-	const accessTokenClaims: Record<string, string> = {
-		iss: issuer,
-		sub: String(account.id),
-		aud: accessTokenAudience,
-		client_id: clientId,
-		scope
-	};
-	if (grantedScopes.has('profile')) {
-		accessTokenClaims.name = userName;
-		accessTokenClaims.given_name = account.first_name;
-		accessTokenClaims.family_name = account.last_name;
-	}
-	if (grantedScopes.has('access_level')) {
-		accessTokenClaims.access_level = String(account.access_level);
-	}
-	if (grantedScopes.has('email')) {
-		accessTokenClaims.email = account.email;
-	}
-	const accessToken = sign(accessTokenClaims, privateKey, { algorithm: 'RS256', keyid: signingKeyId, expiresIn: accessTokenLifetimeSeconds });
-	const refreshToken = sign({
-		sub: String(account.id),
-		client_id: clientId,
-		scope
-	}, jwtConfig.refreshSecret, { expiresIn: jwtConfig.refreshTokenExpiresIn });
-	const refreshTokenExpiresAt = Date.now() + refreshTokenLifetimeMs;
-	const storedRefreshToken = await sql.executeStmt(
-		'insert into refresh_tokens (id, expires_at) values (?, ?)',
-		[hashSha256(refreshToken), refreshTokenExpiresAt]
-	);
-	if (storedRefreshToken.error) {
-		return null;
-	}
-	const idTokenClaims: Record<string, string> = {
-		iss: issuer,
-		sub: String(account.id)
-	};
-	if (grantedScopes.has('profile')) {
-		idTokenClaims.name = userName;
-		idTokenClaims.given_name = account.first_name;
-		idTokenClaims.family_name = account.last_name;
-	}
-	if (grantedScopes.has('email')) {
-		idTokenClaims.email = account.email;
-	}
-	const idToken = sign({
-		...idTokenClaims,
-		aud: clientId,
-		...(nonce ? { nonce } : {})
-	}, privateKey, { algorithm: 'RS256', keyid: signingKeyId, expiresIn: accessTokenLifetimeSeconds });
-	return {
-		access_token: accessToken,
-		refresh_token: refreshToken,
-		refresh_token_expires_in: Math.floor(refreshTokenLifetimeMs / 1000),
-		token_type: 'Bearer',
-		expires_in: accessTokenLifetimeSeconds,
-		scope,
-		id_token: idToken
-	};
-};
-
 const getSingleValue = (value: unknown): string | undefined => typeof value === 'string' ? value : undefined;
 
 const parseAuthorizationRequest = (input: Record<string, unknown>): { request?: AuthorizationRequest; error?: string } => {
@@ -179,17 +125,21 @@ const renderLogin = (res: Response, request: AuthorizationRequest, errorMessage 
 	].map(([name, value]) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`).join('');
 
 	res.set({
-		'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; connect-src 'self'; form-action 'self' ${[...formActions].join(' ')}; base-uri 'none'; frame-ancestors 'none'`,
+		'Content-Security-Policy': `default-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self' ${[...formActions].join(' ')}; base-uri 'none'; frame-ancestors 'none'`,
 		'X-Content-Type-Options': 'nosniff',
 		'Cache-Control': 'no-store'
 	}).status(errorMessage ? 401 : 200).type('html').send(`<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OIDC sign in</title></head>
+<head>
+	<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+	<link rel="stylesheet" href="../style/oidc.css"
+	<title>Single Sign On</title>
+</head>
 <body style="font:16px sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem">
-	<h1>Sign in to ${request.clientId}</h1>
+	<h2>Sign in to ${Clients[request.clientId]}</h2>
 	<p>This authorization server is asking you to sign in.</p>
 	<p>The configured client is pre-approved for: <code>${escapeHtml(request.scope)}</code></p>
-	${errorMessage ? `<p role="alert">${escapeHtml(errorMessage)}</p>` : ''}
+	${errorMessage ? `<p role="alert" class="error">${escapeHtml(errorMessage)}</p>` : ''}
 	<form method="post" action="/authorize">
 		${hiddenFields}
 		<p><label>Email<br><input name="email" type="email" autocomplete="username" required></label></p>
@@ -221,7 +171,7 @@ router.get('/.well-known/openid-configuration', (_req, res) => {
 
 router.get('/jwks', (_req, res) => {
 	res.set('Cache-Control', 'no-store').json({
-		keys: [{ ...publicJwk, kid: signingKeyId, use: 'sig', alg: 'RS256' }]
+		keys: jwks
 	});
 });
 
@@ -280,7 +230,7 @@ router.post('/authorize', expressUrlEncoded, async (req: Request, res: Response)
 
 router.post('/token', expressUrlEncoded, async (req: Request, res: Response) => {
 	res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' });
-	const { grant_type: grantType, code, redirect_uri: redirectUri, client_id: requestClientId, code_verifier: codeVerifier, refresh_token: refreshToken } = req.body;
+	const { grant_type: grantType, code, nonce, redirect_uri: redirectUri, client_id: requestClientId, code_verifier: codeVerifier, refresh_token: refreshToken } = req.body;
 	if (req.body.client_secret) {
 		return res.status(400).json({ error: 'invalid_client' });
 	}
@@ -342,7 +292,8 @@ router.post('/token', expressUrlEncoded, async (req: Request, res: Response) => 
 		!clientIds.has(requestClientId) ||
 		typeof code !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(code) ||
 		typeof redirectUri !== 'string' ||
-		typeof codeVerifier !== 'string'
+		typeof codeVerifier !== 'string' ||
+		typeof nonce !== 'string'
 	) {
 		return res.status(400).json({ error: 'invalid_request' });
 	}
@@ -394,29 +345,14 @@ router.post('/token', expressUrlEncoded, async (req: Request, res: Response) => 
 		if (!tokenSet) {
 			return res.status(500).json({ error: 'server_error' });
 		}
-		return res.json(tokenSet);
+		await validateIdToken(tokenSet.id_token, nonce, requestClientId);
+		await saveTokens(req, res, tokenSet);
+		const { accessTokenClaims: { name, email } } = tokenSet;
+		return res.json({ user: { name, email } });
 	} catch {
 		return res.status(500).json({ error: 'server_error' });
 	}
 });
-
-const getAccessTokenClaims = (req: Request): Record<string, unknown> | null => {
-	const authorizationHeader = req.get('authorization') || '';
-	const match = authorizationHeader.match(/^Bearer\s+(.+)$/i);
-	if (!match) {
-		return null;
-	}
-
-	try {
-		return verify(match[1], publicKey, {
-			algorithms: ['RS256'],
-			issuer,
-			audience: accessTokenAudience
-		}) as Record<string, unknown>;
-	} catch {
-		return null;
-	}
-};
 
 router.get('/userinfo', (req, res) => {
 	const token = getAccessTokenClaims(req);
@@ -452,6 +388,50 @@ router.get('/profile', (req, res) => {
 		...(token.name ? { name: token.name } : {}),
 		...(token.email ? { email: token.email } : {})
 	});
+});
+
+router.post('/auth/status', expressUrlEncoded, async (req: MiddlewareRequest, res: Response) => {
+	try {
+		// Prefer session_id from httponly, secure, sameSite='lax'cookies, fallback to request body
+		const sessionId = req.cookies['session_id'] || req.body.session_id;
+		const clientId = req.body.client_id as string;
+		if (!sessionId) {
+			return res.status(Auth.AUTH_REQUIRED.status).json(Auth.AUTH_REQUIRED.message);
+		}
+		// find tokens from database using sessionId and verify
+		const storedTokens = await getStoredTokens(sessionId, clientId);
+		if (!storedTokens) {
+			return res.status(Auth.AUTH_REQUIRED.status).json(Auth.AUTH_REQUIRED.message);
+		}
+		return res.status(Auth.OK.status).json({
+			isAuthenticated: true,
+			user: {
+				name: storedTokens.name,
+				email: storedTokens.email,
+				access_level: storedTokens.access_level
+			}
+		});
+	} catch {
+		return res.status(Auth.SERVER_ERROR.status).json(Auth.SERVER_ERROR.message);
+	}
+});
+
+router.post('/auth/logout', expressUrlEncoded, async (req: MiddlewareRequest, res: Response) => {
+	try {
+		const sessionId = req.cookies['session_id'] || req.body.session_id;
+		if (!sessionId) {
+			return res.status(Auth.AUTH_REQUIRED.status).json(Auth.AUTH_REQUIRED.message);
+		}
+		// delete tokens from database using sessionId and clientId
+		const deleted = await deleteStoredTokens(sessionId);
+		if (!deleted) {
+			return res.status(Auth.SERVER_ERROR.status).json(Auth.SERVER_ERROR.message);
+		}
+		res.clearCookie('session_id', jwtConfig.OPAQUE_SESSION_COOKIE_OPTIONS);
+		return res.status(Auth.OK.status).json({ success: true });
+	} catch {
+		return res.status(Auth.SERVER_ERROR.status).json(Auth.SERVER_ERROR.message);
+	}
 });
 
 export default router;

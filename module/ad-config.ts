@@ -36,6 +36,7 @@ const appRoot =
 			? path.resolve(__dirname, '..', '..')
 			: path.resolve(__dirname, '..'),
 	imageDirectory = process.env.AD_IMAGE_DIR || path.resolve(appRoot, 'image', 'ad'),
+	styleDirectory = process.env.AD_STYLE_DIR || path.resolve(appRoot, 'style'),
 	uploadDirectory = './file/upload',
 	mimeType: Record<string, true> = {
 		[JimpMime.png]: true,
@@ -186,6 +187,7 @@ const deleteAdvertise = (advertiseId: string | number): Promise<number> => {
 
 exports.uploadDirectory = uploadDirectory;
 exports.imageDirectory = imageDirectory;
+exports.styleDirectory = styleDirectory;
 exports.photoSize = 7340032;
 exports.fileCount = 10;
 exports.mimeType = mimeType;
