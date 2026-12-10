@@ -133,7 +133,7 @@ const renderLogin = (res: Response, request: AuthorizationRequest, errorMessage 
 <head>
 	<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 	<link rel="stylesheet" href="../style/oidc.css"
-	<title>Single Sign On</title>
+	<title>Single Sign-On</title>
 </head>
 <body style="font:16px sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem">
 	<h2>Sign in to ${Clients[request.clientId]}</h2>
