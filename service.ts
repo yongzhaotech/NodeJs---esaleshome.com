@@ -23,6 +23,7 @@ app.use(cookieParser());
 app.use(express.json()); // Middleware to parse JSON bodies
 app.use('/image/ad', express.static(config.imageDirectory, { fallthrough: false }));
 app.use('/style', express.static(config.styleDirectory, { fallthrough: false }));
+app.use('/script', express.static(config.scriptDirectory, { fallthrough: false }));
 app.use(middleWare.accessControl);
 app.use(oidcProvider);
 

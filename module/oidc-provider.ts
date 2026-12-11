@@ -125,7 +125,7 @@ const renderLogin = (res: Response, request: AuthorizationRequest, errorMessage 
 	].map(([name, value]) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`).join('');
 
 	res.set({
-		'Content-Security-Policy': `default-src 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self' ${[...formActions].join(' ')}; base-uri 'none'; frame-ancestors 'none'`,
+		'Content-Security-Policy': `default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self' ${[...formActions].join(' ')}; base-uri 'none'; frame-ancestors 'none'`,
 		'X-Content-Type-Options': 'nosniff',
 		'Cache-Control': 'no-store'
 	}).status(errorMessage ? 401 : 200).type('html').send(`<!doctype html>
@@ -140,12 +140,33 @@ const renderLogin = (res: Response, request: AuthorizationRequest, errorMessage 
 	<p>This authorization server is asking you to sign in.</p>
 	<p>The configured client is pre-approved for: <code>${escapeHtml(request.scope)}</code></p>
 	${errorMessage ? `<p role="alert" class="error">${escapeHtml(errorMessage)}</p>` : ''}
-	<form method="post" action="/authorize">
-		${hiddenFields}
-		<p><label>Email<br><input name="email" type="email" autocomplete="username" required></label></p>
-		<p><label>Password<br><input name="password" type="password" autocomplete="current-password" required></label></p>
-		<button type="submit">Sign in and authorize</button>
-	</form>
+    <form id="login-form" method="post" action="/authorize">
+      ${hiddenFields}
+      <p>
+        <label
+          >Email<br /><input
+            id="email"
+            name="email"
+            type="email"
+            autocomplete="username"
+            placeholder="Email"
+            required
+        /></label>
+      </p>
+      <p>
+        <label
+          >Password<br /><input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="Password"
+            required
+        /></label>
+      </p>
+      <button id="submit-button" type="submit">Sign in and authorize</button>
+    </form>
+    <script src="../script/oidc.js"></script>
 </body>
 </html>`);
 };

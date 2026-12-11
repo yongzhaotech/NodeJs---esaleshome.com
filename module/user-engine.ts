@@ -202,11 +202,18 @@ const signOut = (req: Request, res: Response) => {
 
 const register = (req: Request, res: Response) => {
 	let lang = req.cookies.lang,
-		error = [],
-		{ first_name, last_name, middle_name, password, email } = req.body;
+		error: string[] = [],
+		body = req.body || {},
+		first_name = body.first_name ?? body.firstName ?? '',
+		last_name = body.last_name ?? body.lastName ?? '',
+		middle_name = body.middle_name ?? body.middleName ?? '',
+		password = body.password,
+		email = body.email;
 
-	middle_name = middle_name || '';
-	email = email.toLowerCase();
+	first_name = typeof first_name === 'string' ? first_name.trim() : '';
+	last_name = typeof last_name === 'string' ? last_name.trim() : '';
+	middle_name = typeof middle_name === 'string' ? middle_name.trim() : '';
+	email = typeof email === 'string' ? email.trim().toLowerCase() : '';
 	if (first_name === '') {
 		error.push(LANG_LABELS.r_first_name[lang]);
 	}
@@ -218,7 +225,7 @@ const register = (req: Request, res: Response) => {
 	} else if (!helper.validEmail(email)) {
 		error.push(LANG_LABELS.w_email[lang]);
 	}
-	if (password === '') {
+	if (typeof password !== 'string' || password === '') {
 		error.push(LANG_LABELS.r_password[lang]);
 	} else if (!(password.match(/[a-z]+/i) && password.match(/\d+/) && password.length >= 10 && !password.match(/\s/))) {
 		error.push(LANG_LABELS.w_password[lang]);
