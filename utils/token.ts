@@ -5,16 +5,19 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync
 import { dirname, resolve } from "node:path";
 import { jwtConfig } from '../constants';
 import { hashSha256, type QueryResponse, mysql } from '.';
+import { createWithId as createSession, remove as deleteSession } from '../module/session';
 
 export type Tokens = {
     access_token?: string;
     refresh_token?: string;
+    client_id?: string;
     refresh_token_expires_in?: number;
 };
 
 type StoredTokens = {
     access_token?: unknown;
     refresh_token?: unknown;
+    client_id?: unknown;
     refresh_token_expires_at?: unknown;
 };
 
@@ -58,12 +61,19 @@ type SigningJwk = {
 type Account = {
     id: number | string;
     email: string;
-    password: string;
+    password?: string;
     first_name: string;
     last_name: string;
     active: number | string;
     access_level: number | string;
+    last_sign_in?: string;
+
 }
+
+const confidentialize = (user: Account): void => {
+    delete user.password;
+    delete user.last_sign_in;
+};
 
 const signingKeyPath = resolve(
     process.env.OIDC_SIGNING_PRIVATE_KEY_PATH || resolve(process.cwd(), 'file', 'oidc-signing-private.pem')
@@ -279,6 +289,7 @@ export const issueTokenSet = async (account: Account, clientId: string, scope: s
     return {
         access_token: accessToken,
         refresh_token: refreshToken,
+        client_id: clientId,
         refresh_token_expires_in: Math.floor(jwtConfig.refreshTokenMaxAge / 1000),
         token_type: 'Bearer',
         expires_in: jwtConfig.accessTokenLifetimeSeconds,
@@ -306,7 +317,7 @@ export const getAccessTokenClaims = (req: Request): Record<string, unknown> | nu
     }
 };
 
-export const saveTokens = async (req: Request, res: Response, { access_token, refresh_token, refresh_token_expires_in }: Tokens) => {
+export const saveTokens = async (req: Request, res: Response, { access_token, refresh_token, client_id, refresh_token_expires_in }: Tokens, account: Account) => {
     const previousSessionId = req.cookies.session_id as string;
     const sessionId = randomUUID();
     const refreshLifetime = typeof refresh_token_expires_in === "number" &&
@@ -315,8 +326,8 @@ export const saveTokens = async (req: Request, res: Response, { access_token, re
         : jwtConfig.refreshTokenMaxAge;
     const expiresAt = Date.now() + refreshLifetime;
 
-    const columns = ["session_id", "refresh_token_expires_at"];
-    const values: (string | number)[] = [sessionId, expiresAt];
+    const columns = ["session_id", "client_id", "refresh_token_expires_at"];
+    const values: (string | number)[] = [sessionId, client_id as string, expiresAt];
     if (access_token) {
         columns.push("access_token");
         values.push(access_token);
@@ -337,13 +348,16 @@ export const saveTokens = async (req: Request, res: Response, { access_token, re
         await mysql.executeStmt("delete from auth_tokens where session_id = ?", [previousSessionId]);
     }
 
+    // Save the session in the database with the associated account ID
+    confidentialize(account);
+    await createSession(sessionId, { user: account });
     // Set the session cookie with the new session ID, never expose access and refresh tokens in the cookie itself.
     return res.cookie("session_id", sessionId, jwtConfig.OPAQUE_SESSION_COOKIE_OPTIONS);
 };
 
-const refreshTokens = async (sessionId: string, clientId: string, stored: StoredTokens): Promise<Record<string, string> | null> => {
-    const { refresh_token: refreshToken } = stored;
-    if (!registeredClients.includes(clientId) || typeof refreshToken !== 'string' || !refreshToken) {
+const refreshTokens = async (sessionId: string, stored: StoredTokens): Promise<Record<string, string> | null> => {
+    const { refresh_token: refreshToken, client_id: clientId } = stored;
+    if (typeof clientId !== 'string' || !clientId || !registeredClients.includes(clientId) || typeof refreshToken !== 'string' || !refreshToken) {
         return null;
     }
 
@@ -411,8 +425,9 @@ const refreshTokens = async (sessionId: string, clientId: string, stored: Stored
     return null;
 };
 
-export const getStoredTokens = async (sessionId: string, clientId: string) => {
+export const getStoredTokens = async (sessionId?: string) => {
     try {
+        if (!sessionId) return undefined;
         const result = await mysql.executeQuery("select", "auth_tokens", { session_id: sessionId });
 
         if (result.error) {
@@ -430,7 +445,7 @@ export const getStoredTokens = async (sessionId: string, clientId: string) => {
         // Next: Access token is near expiry, consider refreshing it using the refresh token
         const pendingRefresh = refreshesInProgress.get(sessionId);
         if (!pendingRefresh) {
-            refreshesInProgress.set(sessionId, refreshTokens(sessionId, clientId, stored));
+            refreshesInProgress.set(sessionId, refreshTokens(sessionId, stored));
         }
         const refresh = refreshesInProgress.get(sessionId);
 
@@ -472,6 +487,7 @@ export const deleteStoredTokens = async (sessionId: string) => {
         if (deleteAuthTokensResult.error) {
             return false;
         }
+        await deleteSession(sessionId);
         return true;
     } catch {
         return false;

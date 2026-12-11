@@ -22,6 +22,30 @@ class SessionStore {
         return typeof sessionId === 'string' && this.sessions.has(sessionId);
     }
 
+    createWithId(sessionId: string, hashObject: Record<string, unknown> = {}) {
+        const entry: SessionEntry = {
+            data: hashObject,
+            time: Date.now(),
+        };
+
+        this.sessions.set(sessionId, entry);
+
+        return new Promise((resolve, reject) => {
+            sql.handle.query(
+                'insert into nodesession (id, data, time) values (?, ?, ?)',
+                [sessionId, JSON.stringify(entry.data), Date.now()],
+                (error: Error | null) => {
+                    if (error) {
+                        reject({ error });
+                        return;
+                    }
+
+                    resolve({ sessionId: sessionId });
+                }
+            );
+        });
+    }
+
     create(sessionId: string | null = null): Promise<{ sessionId: string }> {
         if (sessionId === null) {
             const id = helper.uuid();
@@ -130,7 +154,8 @@ class SessionStore {
                     [sessionId],
                     (error: Error | null) => {
                         if (error) {
-                            reject({ error });
+                            // don't block removal on error
+                            resolve({ ok: true });
                             return;
                         }
 
@@ -227,6 +252,7 @@ const get = (sessionId: string, key: string): unknown => sessionStore.get(sessio
 const remove = (sessionId: string, items: string[] | null = null): Promise<{ ok: true }> => sessionStore.remove(sessionId, items);
 const expire = (sessionId: string): boolean => sessionStore.expire(sessionId);
 const update = (sessionId: string): Promise<{ ok: true }> => sessionStore.update(sessionId);
+const createWithId = (sessionId: string, hashObject: Record<string, unknown> = {}): Promise<unknown> => sessionStore.createWithId(sessionId, hashObject);
 
 exports.exist = exist;
 exports.create = create;
@@ -235,3 +261,4 @@ exports.get = get;
 exports.remove = remove;
 exports.expire = expire;
 exports.update = update;
+export { createWithId, remove };

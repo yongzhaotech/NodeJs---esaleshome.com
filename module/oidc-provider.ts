@@ -346,9 +346,9 @@ router.post('/token', expressUrlEncoded, async (req: Request, res: Response) => 
 			return res.status(500).json({ error: 'server_error' });
 		}
 		await validateIdToken(tokenSet.id_token, nonce, requestClientId);
-		await saveTokens(req, res, tokenSet);
-		const { accessTokenClaims: { name, email } } = tokenSet;
-		return res.json({ user: { name, email } });
+		await saveTokens(req, res, tokenSet, account);
+		const { accessTokenClaims: { name, email, access_level } } = tokenSet;
+		return res.json({ user: { name, email, access_level } });
 	} catch {
 		return res.status(500).json({ error: 'server_error' });
 	}
@@ -394,12 +394,11 @@ router.post('/auth/status', expressUrlEncoded, async (req: MiddlewareRequest, re
 	try {
 		// Prefer session_id from httponly, secure, sameSite='lax'cookies, fallback to request body
 		const sessionId = req.cookies['session_id'] || req.body.session_id;
-		const clientId = req.body.client_id as string;
 		if (!sessionId) {
 			return res.status(Auth.AUTH_REQUIRED.status).json(Auth.AUTH_REQUIRED.message);
 		}
 		// find tokens from database using sessionId and verify
-		const storedTokens = await getStoredTokens(sessionId, clientId);
+		const storedTokens = await getStoredTokens(sessionId);
 		if (!storedTokens) {
 			return res.status(Auth.AUTH_REQUIRED.status).json(Auth.AUTH_REQUIRED.message);
 		}

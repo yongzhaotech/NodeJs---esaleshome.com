@@ -60,9 +60,11 @@ app.post('/save_category.pl', express.urlencoded({ extended: false }), middleWar
 
 app.post('/save_subcategory.pl', express.urlencoded({ extended: false }), middleWare.checkPermission, category.saveSubcategory);
 
+/* sign in and out are now handled by SSO
 app.post('/sign-in', express.urlencoded({ extended: false }), userEngine.signIn);
 
 app.post('/sign-out', express.urlencoded({ extended: false }), userEngine.signOut);
+*/
 
 app.post('/register', express.urlencoded({ extended: false }), userEngine.register);
 
