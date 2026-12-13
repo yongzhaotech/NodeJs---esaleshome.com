@@ -49,7 +49,7 @@ const adminFunction = (req: Request, res: Response) => {
 			res.send({error: LANG_LABELS.unknown_error[lang]});
 		});
 	}else if(action === 'fetch_adm_users') {
-		sql.executeQuery('select', `select email,last_name,first_name,create_time,edit_time,signin_count from user order by create_time,edit_time desc limit ${start},${Infinity}`).then(promise => {
+		sql.executeQuery('select', `select email,last_name,first_name,create_time,edit_time,signin_count from user order by create_time,edit_time desc`).then(promise => {
 			let users = promise.data || null;
 			if(users) {
 				sql.executeQuery('select', `select count(id) as 'total' from user`).then(promise => {
