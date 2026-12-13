@@ -10,12 +10,12 @@ const LANG_LABELS = require('../js/language').label(),
 		'www.esaleshome.com': true,
 		'esaleshome.com': true,
 		'http://localhost:3000': true,
-		'https://react.app.test': true,
+		'https://react.laoye-frontend.ca': true,
 		'http://localhost:3001': true,
-		'https://nextjs.app.test': true,
-		'https://host.app.test': true,
+		'https://nextjs.laoye-frontend.ca': true,
+		'https://host.laoye-frontend.ca': true,
 		'http://192.168.2.32:3000': true,
-		'http://localhost:5173': true
+		'http://localhost:5173': true,
 	};
 const oidcPaths = new Set([
 	'/.well-known/openid-configuration',
@@ -109,7 +109,7 @@ const accessControl = async (req: MiddlewareRequest, res: Response, next: NextFu
 		res.append('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
 		res.append('Access-Control-Allow-Headers', 'Authorization, Content-Type');
 	}
-	if (!req.cookies.lang) { res.cookie('lang', 'en', { domain: '.app.test', path: '/' }); }
+	if (!req.cookies.lang) { res.cookie('lang', 'en', { domain: '.laoye-frontend.ca', path: '/' }); }
 	if (req.method === 'OPTIONS') { res.end(); return; }
 	// Skip OIDC/OAUTH paths from further middleware checks
 	if (oidcPaths.has(req.path)) { next(); return; }

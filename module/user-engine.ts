@@ -151,8 +151,8 @@ const signIn = (req: Request, res: Response) => {
 						// let the access token cookie be session cookie
 						res.cookie('access-token', accessToken, jwtConfig.COOKIE_OPTIONS);
 						res.cookie('refresh-token', refreshToken, { ...jwtConfig.COOKIE_OPTIONS, maxAge: jwtConfig.refreshTokenMaxAge });
-						res.cookie('session_id', promise.sessionId, { domain: '.app.test', path: '/' });
-						res.cookie('user_is_signed_in', 1, { domain: '.app.test', path: '/' });
+						res.cookie('session_id', promise.sessionId, { domain: '.laoye-frontend.ca', path: '/' });
+						res.cookie('user_is_signed_in', 1, { domain: '.laoye-frontend.ca', path: '/' });
 						res.send({
 							user: {
 								email: authenticatedUser.email,
@@ -183,8 +183,8 @@ const signOut = (req: Request, res: Response) => {
 		sql.executeStmt('delete from refresh_tokens where id = ?', [hashSha256(refreshToken)]);
 	}
 
-	res.clearCookie('session_id', { domain: '.app.test', path: '/' });
-	res.clearCookie('user_is_signed_in', { domain: '.app.test', path: '/' });
+	res.clearCookie('session_id', { domain: '.laoye-frontend.ca', path: '/' });
+	res.clearCookie('user_is_signed_in', { domain: '.laoye-frontend.ca', path: '/' });
 	// Instantly clear the cookie on the client side
 	res.clearCookie('access-token', jwtConfig.COOKIE_OPTIONS);
 	res.clearCookie('refresh-token', jwtConfig.COOKIE_OPTIONS);
