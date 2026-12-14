@@ -19,6 +19,10 @@ const cookieParser = require('cookie-parser'),
 	host = '127.0.0.1',
 	app: Express = express();
 
+// Trust only the local Nginx reverse proxy. Nginx validates Cloudflare's
+// CF-Connecting-IP header and forwards the resolved visitor IP in X-Forwarded-For.
+app.set('trust proxy', 'loopback');
+
 app.use(cookieParser());
 app.use(express.json()); // Middleware to parse JSON bodies
 app.use('/image/ad', express.static(config.imageDirectory, { fallthrough: false }));
