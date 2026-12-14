@@ -4,28 +4,11 @@ import { mysql as sql, getStoredTokens } from '../utils';
 
 const LANG_LABELS = require('../js/language').label(),
 	content = require('../js/static-content'),
-	origins = {
-		'http://www.esaleshome.com': true,
-		'http://esaleshome.com': true,
-		'www.esaleshome.com': true,
-		'esaleshome.com': true,
-		'http://localhost:3000': true,
-		'https://react.laoye-frontend.ca': true,
-		'http://localhost:3001': true,
-		'https://nextjs.laoye-frontend.ca': true,
-		'https://host.laoye-frontend.ca': true,
-		'http://192.168.2.32:3000': true,
-		'http://localhost:5173': true,
-	};
-const oidcPaths = new Set([
-	'/.well-known/openid-configuration',
-	'/authorize',
-	'/token',
-	'/jwks',
-	'/userinfo',
-	'/profile',
-	'/auth/status'
-]);
+	origins = (process.env.ORIGINS_WHITELIST ?? '').split(/\s+/).reduce((acc, origin) => {
+		acc[origin.toLowerCase()] = true;
+		return acc;
+	}, {} as Record<string, boolean>);
+const oidcPaths = new Set(process.env.OIDC_PATHS?.split(/\s+/) ?? []);
 
 type Language = 'en' | 'cn';
 
@@ -33,8 +16,6 @@ interface MiddlewareRequest extends Request {
 	cookies: {
 		session_id?: string;
 		lang?: string;
-		'access-token'?: string;
-		'refresh-token'?: string;
 	};
 	body: Record<string, string | undefined>;
 }
@@ -109,7 +90,7 @@ const accessControl = async (req: MiddlewareRequest, res: Response, next: NextFu
 		res.append('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
 		res.append('Access-Control-Allow-Headers', 'Authorization, Content-Type');
 	}
-	if (!req.cookies.lang) { res.cookie('lang', 'en', { domain: '.laoye-frontend.ca', path: '/' }); }
+	if (!req.cookies.lang) { res.cookie('lang', 'en', { domain: process.env.OIDC_SESSION_COOKIE_DOMAIN as string, path: '/' }); }
 	if (req.method === 'OPTIONS') { res.end(); return; }
 	// Skip OIDC/OAUTH paths from further middleware checks
 	if (oidcPaths.has(req.path)) { next(); return; }

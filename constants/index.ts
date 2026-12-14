@@ -2,7 +2,7 @@ type CookieOptions = {
     httpOnly: boolean;
     secure: boolean;
     sameSite: 'strict' | 'lax';
-    domain: '.laoye-frontend.ca',  // <-- Shares the cookie across all *.laoye-frontend.ca subdomains
+    domain: string,  // <-- Shares the cookie across all *.app.test subdomains
     path: '/',
 };
 
@@ -26,7 +26,7 @@ const COOKIE_OPTIONS: CookieOptions = {
     httpOnly: true,
     secure: true,
     sameSite: 'strict',
-    domain: '.laoye-frontend.ca',
+    domain: process.env.OIDC_SESSION_COOKIE_DOMAIN as string,
     path: '/',
 };
 
@@ -34,7 +34,7 @@ const OPAQUE_SESSION_COOKIE_OPTIONS: CookieOptions = {
     httpOnly: true,
     secure: true,
     sameSite: 'lax',
-    domain: '.laoye-frontend.ca',
+    domain: process.env.OIDC_SESSION_COOKIE_DOMAIN as string,
     path: '/',
 };
 

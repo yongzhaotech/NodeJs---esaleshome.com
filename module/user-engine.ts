@@ -1,14 +1,9 @@
 'use strict';
 
 import type { Request, Response } from 'express';
-import { decode, sign, type JwtPayload } from 'jsonwebtoken';
 import type { QueryValues } from 'mysql2';
 import { mysql as sql, QueryResponse, DatabaseRow } from '../utils';
-import { hashSha256 } from '../utils/hash';
-import { hashPassword, verifyPassword } from '../utils/password';
-import { jwtConfig } from '../constants';
-
-// type DatabaseRow = Record<string, any>;
+import { hashPassword } from '../utils/password';
 
 interface UserSession extends DatabaseRow {
 	id: number | string;
@@ -87,117 +82,6 @@ const userAdvertiseDetail = (req: Request, res: Response, bind: QueryValues[]) =
 	}).catch(() => {
 		res.send(LANG_LABELS.unknown_error[lang]);
 	});
-};
-
-const signIn = (req: Request, res: Response) => {
-	const { email, password } = req.body;
-	let error = [],
-		user: UserSession | null = null,
-		lang = req.cookies.lang;
-
-	if (email === '') {
-		error.push(LANG_LABELS.r_email[lang]);
-	} else if (!helper.validEmail(email)) {
-		error.push(LANG_LABELS.w_email[lang]);
-	}
-
-	if (error.length) {
-		return res.send({ error: error });
-	}
-
-	sql.executeQuery('select', 'user', { email: email }).then((promise: QueryResponse) => {
-		user = (promise.data && promise.data[0] as UserSession) || null;
-		if (!user) {
-			return res.send({ error: LANG_LABELS.email_not_found[lang] });
-		}
-		const authenticatedUser = user;
-
-		if (password === '') {
-			return res.send({ error: LANG_LABELS.r_password[lang] });
-		}
-
-		return verifyPassword(password, authenticatedUser.password || '').then(isValid => {
-			if (!isValid) {
-				return res.send({ error: LANG_LABELS.wrong_password[lang] });
-			}
-
-			const userPayload = { userId: authenticatedUser.id, email: authenticatedUser.email, access_level: authenticatedUser.access_level };
-			const accessToken = sign(
-				userPayload,
-				jwtConfig.secret,
-				{ expiresIn: jwtConfig.accessTokenExpiresIn }
-			);
-			const refreshToken = sign(
-				userPayload,
-				jwtConfig.refreshSecret,
-				{ expiresIn: jwtConfig.refreshTokenExpiresIn }
-			);
-			const refreshTokenPayload = decode(refreshToken) as JwtPayload;
-			const refreshTokenExpiresAt = Number(refreshTokenPayload.exp) * 1000;
-
-			sql.executeStmt(
-				'insert into refresh_tokens (id, expires_at) values (?, ?)',
-				[hashSha256(refreshToken), refreshTokenExpiresAt]
-			).then(result => {
-				if (result.error) {
-					res.send({ error: LANG_LABELS.unknown_error[lang] });
-					return;
-				}
-
-				confidentialize(authenticatedUser);
-				session.create().then(promise => {
-					session.set(promise.sessionId, { user: authenticatedUser }).then(() => {
-						// Send token back inside a highly secure cookie
-						// let the access token cookie be session cookie
-						res.cookie('access-token', accessToken, jwtConfig.COOKIE_OPTIONS);
-						res.cookie('refresh-token', refreshToken, { ...jwtConfig.COOKIE_OPTIONS, maxAge: jwtConfig.refreshTokenMaxAge });
-						res.cookie('session_id', promise.sessionId, { domain: '.laoye-frontend.ca', path: '/' });
-						res.cookie('user_is_signed_in', 1, { domain: '.laoye-frontend.ca', path: '/' });
-						res.send({
-							user: {
-								email: authenticatedUser.email,
-								first_name: authenticatedUser.first_name,
-								last_name: authenticatedUser.last_name,
-								access_level: authenticatedUser.access_level
-							}
-						});
-					});
-				});
-			}).catch(() => {
-				res.send({ error: LANG_LABELS.unknown_error[lang] });
-			});
-		}).catch(() => {
-			res.send({ error: LANG_LABELS.unknown_error[lang] });
-		});
-	}).catch(() => {
-		res.send({ error: LANG_LABELS.unknown_error[lang] });
-	});
-};
-
-const signOut = (req: Request, res: Response) => {
-	const sessionId = req.cookies.session_id,
-		lang = req.cookies.lang;
-
-	const refreshToken = req.cookies['refresh-token'];
-	if (refreshToken) {
-		sql.executeStmt('delete from refresh_tokens where id = ?', [hashSha256(refreshToken)]);
-	}
-
-	res.clearCookie('session_id', { domain: '.laoye-frontend.ca', path: '/' });
-	res.clearCookie('user_is_signed_in', { domain: '.laoye-frontend.ca', path: '/' });
-	// Instantly clear the cookie on the client side
-	res.clearCookie('access-token', jwtConfig.COOKIE_OPTIONS);
-	res.clearCookie('refresh-token', jwtConfig.COOKIE_OPTIONS);
-
-	if (sessionId) {
-		session.remove(sessionId).then(() => {
-			res.send({ ok: 1 });
-		}).catch(() => {
-			res.send({ error: LANG_LABELS.unknown_error[lang] });
-		});
-	} else {
-		res.send({ error: LANG_LABELS.sign_outed[lang] });
-	}
 };
 
 const register = (req: Request, res: Response) => {
@@ -448,8 +332,6 @@ const fetchVisitorAdvertise = (req: Request, res: Response) => {
 	}
 };
 
-exports.signIn = signIn;
-exports.signOut = signOut;
 exports.register = register;
 exports.forgetPassword = forgetPassword;
 exports.resetPassword = resetPassword;
