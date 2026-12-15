@@ -153,7 +153,7 @@ const adminFunction = (req: Request, res: Response) => {
 		let [stmt, bind] = req.body.visitor_date ? [
 				`select substring_index(cast(create_time as char),' ',-1) as 'create_time',uri from visitor_hits WHERE ip=? and create_time regexp ? ORDER BY create_time DESC`, [req.body.visitor_ip, req.body.visitor_date]
 			] : [
-				`select ips.count,ips.ip,substring_index(ips.ip_visit_date,' ',-1) as 'create_time',dayname(substring_index(ips.ip_visit_date,' ',-1)) as 'week_day' from (select count(ip) as 'count',ip,concat(ip,' ',substr(cast(create_time as char),1,10)) as 'ip_visit_date' from visitor_hits group by ip_visit_date order by ip_visit_date) ips  where ips.ip=? order by create_time desc`, [req.body.visitor_ip]
+				`select ips.count,ips.ip,substring_index(ips.ip_visit_date,' ',-1) as 'create_time',dayname(substring_index(ips.ip_visit_date,' ',-1)) as 'week_day' from (select count(ip) as 'count',ip,concat(ip,' ',substr(cast(create_time as char),1,10)) as 'ip_visit_date' from visitor_hits where ip=? group by ip_visit_date order by ip_visit_date) ips order by create_time desc`, [req.body.visitor_ip, req.body.visitor_ip]
 			];
 		
 		sql.executeQuery('select', stmt, bind).then(promise => {
