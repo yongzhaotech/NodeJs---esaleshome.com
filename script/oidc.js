@@ -134,6 +134,16 @@ const init = () => {
 			registerButton.disabled = false;
 		});
 	});
+
+	(async () => {
+		await fetch('/request', {
+			method: 'POST',
+			body: new URLSearchParams({
+				action: 'hits',
+				uri: decodeURIComponent(window.location.href).substring(0, 100),
+			}),
+		});
+	})();
 };
 
 init();
