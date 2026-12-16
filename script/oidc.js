@@ -20,10 +20,15 @@ const createLink = (text) => {
 	return link;
 };
 const createError = () => {
-	const error = document.createElement('p');
-	error.textContent = '';
-	error.classList.add('error');
+	const error = document.createElement('ul');
 	return error;
+};
+
+const addError = (errorMessage, message) => {
+	const li = document.createElement('li');
+	li.classList.add('error');
+	li.textContent = message;
+	errorMessage.appendChild(li);
 };
 
 const validEmail = (eml) => eml.match(/^\w+([-+.]\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$/);
@@ -33,13 +38,42 @@ const validPassword = (pwd) => pwd.match(/[a-z]+/i) && pwd.match(/\d+/) && pwd.l
 const validName = (name) => name.match(/^[a-z]+$/i);
 
 const getError = (firstName, lastName, email, password, confirmPassword) => {
-	if (!validName(firstName)) return 'Invalid first name';
-	if (!validName(lastName)) return 'Invalid last name';
-	if (!validEmail(email)) return 'Invalid email';
-	if (!validPassword(password))
-		return 'password: minimum 10 characters, at least one English letter and one digit, no space';
-	if (password !== confirmPassword) return 'Passwords do not match';
-	return '';
+	const errors = [];
+	if (!validEmail(email.value)) {
+		email.classList.add('error');
+		errors.push([email, 'Invalid email']);
+	} else {
+		email.classList.remove('error');
+	}
+	if (!validPassword(password.value)) {
+		password.classList.add('error');
+		errors.push([password, 'password: minimum 10 characters, at least one English letter and one digit, no space']);
+	} else {
+		password.classList.remove('error');
+	}
+	if (password.value !== confirmPassword.value) {
+		confirmPassword.classList.add('error');
+		errors.push([confirmPassword, 'Passwords do not match']);
+	} else {
+		confirmPassword.classList.remove('error');
+	}
+	if (!validName(firstName.value)) {
+		firstName.classList.add('error');
+		errors.push([firstName, 'Invalid first name']);
+	} else {
+		firstName.classList.remove('error');
+	}
+	if (!validName(lastName.value)) {
+		lastName.classList.add('error');
+		errors.push([lastName, 'Invalid last name']);
+	} else {
+		lastName.classList.remove('error');
+	}
+	if(errors.length) {
+		errors[0][0].focus();
+		return errors;
+	}
+	return null;
 };
 
 const init = () => {
@@ -96,16 +130,10 @@ const init = () => {
 		loginForm.appendChild(registerButton);
 
 		registerButton.addEventListener('click', async () => {
-			errorMessage.textContent = '';
-			const error = getError(
-				firstName.value,
-				lastName.value,
-				emailInput.value,
-				passwordInput.value,
-				confirmPassword.value
-			);
-			if (error) {
-				errorMessage.textContent = error;
+			errorMessage.replaceChildren();
+			const errors = getError(firstName, lastName, emailInput, passwordInput, confirmPassword);
+			if (errors) {
+				errors.forEach(([, error]) => addError(errorMessage, error));
 				return;
 			}
 			registerButton.disabled = true;
@@ -126,10 +154,10 @@ const init = () => {
 				if (!data.error) {
 					loginForm.submit();
 				} else {
-					errorMessage.textContent = data.error;
+					addError(errorMessage, data.error);
 				}
 			} else {
-				errorMessage.textContent = 'Registration failed';
+				addError(errorMessage, 'Registration failed');
 			}
 			registerButton.disabled = false;
 		});

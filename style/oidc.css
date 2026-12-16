@@ -18,11 +18,13 @@ input {
 	margin-top: 0.5rem;
 	width: 80%;
 	box-sizing: border-box;
+	border: 1px solid #ccc;
+	border-radius: 4px;
 }
 
-.error {
-	color: red;
-	font-weight: bold;
+input.error {
+	border: 1px solid red;
+	border-right-width: 5px;
 }
 
 div.clickable {
@@ -34,7 +36,6 @@ div.clickable {
 	margin-top: 1rem;
 	cursor: pointer;
 }
-p.error {
+ul li.error {
 	color: red;
-	font-weight: bold;
 }
