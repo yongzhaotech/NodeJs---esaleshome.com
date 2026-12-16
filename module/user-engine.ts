@@ -157,8 +157,9 @@ const forgetPassword = (req: Request, res: Response) => {
 				return res.send({ error: LANG_LABELS.email_not_found[lang] });
 			} else {
 				const account = user;
-				let accCode = helper.uuid();
-				sql.executeQuery('update', 'user', { id: account.id }, { acc_code: accCode }).then((promise: QueryResponse) => {
+				const accCode = helper.createResetToken();
+				const accCodeHash = helper.hashResetToken(accCode);
+				sql.executeStmt('UPDATE user SET acc_code = ?, acc_code_expires_at = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 30 MINUTE) WHERE id = ?', [accCodeHash, account.id]).then((promise: QueryResponse) => {
 					if (promise.error) {
 						return res.send({ error: promise.error });
 					} else {
@@ -171,8 +172,14 @@ const forgetPassword = (req: Request, res: Response) => {
 								domain: process.env.PUBLIC_SITE_DOMAIN || 'react.laoye-frontend.ca'
 							})
 						}).then((response: MailResponse) => {
-							res.send(response.success ? { message: LANG_LABELS.reset_link_sent[lang] } : { error: response.error || LANG_LABELS.unknown_error[lang] });
+							if (response.success) {
+								res.send({ message: LANG_LABELS.reset_link_sent[lang] });
+							} else {
+								void sql.executeStmt('UPDATE user SET acc_code = NULL, acc_code_expires_at = NULL WHERE id = ? AND acc_code = ?', [account.id, accCodeHash]);
+								res.send({ error: response.error || LANG_LABELS.unknown_error[lang] });
+							}
 						}).catch(() => {
+							void sql.executeStmt('UPDATE user SET acc_code = NULL, acc_code_expires_at = NULL WHERE id = ? AND acc_code = ?', [account.id, accCodeHash]);
 							res.send({ error: LANG_LABELS.unknown_error[lang] });
 						});
 					}
@@ -190,7 +197,7 @@ const resetPassword = (req: Request, res: Response) => {
 	let lang = req.cookies.lang,
 		password = req.body.new_password,
 		confirmPassword = req.body.confirm_new_password,
-		accCode = req.body.acc_code,
+		accCode = typeof req.body.acc_code === 'string' ? req.body.acc_code : '',
 		error = [];
 
 	if (password === '') {
@@ -204,18 +211,22 @@ const resetPassword = (req: Request, res: Response) => {
 	if (error.length) {
 		res.send({ error: error });
 	} else {
-		if (accCode.match(/(:?cn|en)$/)) {
-			accCode = accCode.replace(/(:?cn|en)$/, '');
+		if (accCode.length === 66 && accCode.match(/(?:cn|en)$/)) {
+			accCode = accCode.replace(/(?:cn|en)$/, '');
 		}
-		sql.executeQuery('select', 'user', { acc_code: accCode }).then(promise => {
+		if (!/^[a-f0-9]{64}$/i.test(accCode)) {
+			return res.send({ error: LANG_LABELS.wrong_url_param[lang] });
+		}
+		const accCodeHash = helper.hashResetToken(accCode);
+		sql.executeQuery('SELECT id FROM user WHERE acc_code = ? AND acc_code_expires_at > CURRENT_TIMESTAMP', [accCodeHash]).then(promise => {
 			let user = (promise.data && promise.data[0] as UserSession) || null;
 			if (user === null) {
 				return res.send({ error: LANG_LABELS.wrong_url_param[lang] });
 			} else {
 				void hashPassword(password).then(passwordHash =>
-					sql.executeQuery('update', 'user', { id: user.id }, { acc_code: '', password: passwordHash })
-				).then(() => {
-					res.send({ message: LANG_LABELS.pwd_reseted[lang] });
+					sql.executeStmt('UPDATE user SET acc_code = NULL, acc_code_expires_at = NULL, password = ? WHERE id = ? AND acc_code = ? AND acc_code_expires_at > CURRENT_TIMESTAMP', [passwordHash, user.id, accCodeHash])
+				).then(updateResult => {
+					res.send(updateResult.affectedRows ? { message: LANG_LABELS.pwd_reseted[lang] } : { error: LANG_LABELS.wrong_url_param[lang] });
 				}).catch(() => {
 					res.send({ error: LANG_LABELS.unknown_error[lang] });
 				});

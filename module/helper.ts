@@ -55,6 +55,10 @@ const uuid = (str: string | null = null): string => {
 	return hash.digest('hex');
 };
 
+const createResetToken = (): string => crypto.randomBytes(32).toString('hex');
+
+const hashResetToken = (token: string): string => crypto.createHash('sha256').update(token).digest('hex');
+
 const siteEncryption = (...args: string[]): string => {
 	args.push(content.get('site_config').encript);
 	return uuid(args.join('::'));
@@ -72,6 +76,8 @@ export {
 	htmlParagraph,
 	isNothing,
 	uuid,
+	createResetToken,
+	hashResetToken,
 	siteEncryption,
 	dollarValue,
 	uploadDirectory

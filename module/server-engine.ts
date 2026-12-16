@@ -178,14 +178,16 @@ const request = (req: Request, res: Response): void => {
 			res.send({error: LANG_LABELS.unknown_error[lang]});
 		});
 	}else if(action === 'validate_acc_code') {
-		let accCode = req.body.acc_code || null,
+		let accCode = typeof req.body.acc_code === 'string' ? req.body.acc_code : '',
 			lang = 'en';
-		if(accCode.match(/(:?cn|en)$/)) {
-			lang = RegExp.$1;
-			accCode = accCode.replace(/(:?cn|en)$/, '');
+		const langSuffix = accCode.length === 66 ? accCode.match(/(cn|en)$/) : null;
+		if(langSuffix) {
+			lang = langSuffix[1];
+			accCode = accCode.slice(0, -lang.length);
 		}
-		if(accCode) {
-			sql.executeQuery('select', 'user', { acc_code: accCode }).then((promise: QueryResponse) => {
+		if(/^[a-f0-9]{64}$/i.test(accCode)) {
+			const accCodeHash = helper.hashResetToken(accCode);
+			sql.executeQuery('SELECT id FROM user WHERE acc_code = ? AND acc_code_expires_at > CURRENT_TIMESTAMP', [accCodeHash]).then((promise: QueryResponse) => {
 				let user = (promise.data && promise.data[0]) || null;
 				if(user) {
 					res.send({ok: 1, lang: lang});
