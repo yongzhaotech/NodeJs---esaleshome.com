@@ -1,21 +1,25 @@
 body {
 	font: 16px sans-serif;
 	max-width: 28rem;
-	margin: 3rem auto;
+	margin: 1rem auto;
 	padding: 0 1rem;
 }
 
 button {
 	font: 16px sans-serif;
-	padding: 0.5rem 1rem;
-	margin-top: 1rem;
+	padding: 0.3rem;
+	margin: 0.3rem 0.1rem;
 	cursor: pointer;
+	border-radius: 4px;
+	color: white;
+	background-color: #007bff;
+	border: none;
 }
 
 input {
 	font: 16px sans-serif;
-	padding: 0.5rem;
-	margin-top: 0.5rem;
+	padding: 0.3rem;
+	margin-top: 0.3rem;
 	width: 80%;
 	box-sizing: border-box;
 	border: 1px solid #ccc;
@@ -29,13 +33,17 @@ input.error {
 
 div.clickable {
 	color: blue;
-	text-decoration: underline;
 	width: 60%;
 	font: 16px sans-serif;
-	padding: 0.5rem 1rem;
-	margin-top: 1rem;
+	padding: 0.3rem;
+	margin-top: 0.3rem;
 	cursor: pointer;
 }
 ul li.error {
 	color: red;
+}
+
+ul li.success {
+	color: green;
+	font-weight: bold;
 }

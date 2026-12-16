@@ -5,6 +5,7 @@ const loginForm = document.getElementById('login-form');
 const emailInput = document.getElementById('email');
 const passwordInput = document.getElementById('password');
 const submitButton = document.getElementById('submit-button');
+const forgotPasswordButton = document.getElementById('forgot-password');
 
 const createParagraph = () => document.createElement('p');
 const createLabel = (text) => {
@@ -19,16 +20,16 @@ const createLink = (text) => {
 	link.classList.add('clickable');
 	return link;
 };
-const createError = () => {
-	const error = document.createElement('ul');
-	return error;
+const createMessage = () => {
+	const message = document.createElement('ul');
+	return message;
 };
 
-const addError = (errorMessage, message) => {
+const addMessage = (messageContainer, message, type = 'error') => {
 	const li = document.createElement('li');
-	li.classList.add('error');
+	li.classList.add(type);
 	li.textContent = message;
-	errorMessage.appendChild(li);
+	messageContainer.appendChild(li);
 };
 
 const validEmail = (eml) => eml.match(/^\w+([-+.]\w+)*@\w+([-.]\w+)*\.\w+([-.]\w+)*$/);
@@ -69,19 +70,39 @@ const getError = (firstName, lastName, email, password, confirmPassword) => {
 	} else {
 		lastName.classList.remove('error');
 	}
-	if(errors.length) {
+	if (errors.length) {
 		errors[0][0].focus();
 		return errors;
 	}
 	return null;
 };
 
+const getEmailError = (email) => {
+	if (!validEmail(email.value)) {
+		email.classList.add('error');
+		email.focus();
+		return 'Invalid email';
+	}
+	email.classList.remove('error');
+	return null;
+};
+
+const hit = async (uri) => {
+	await fetch('/request', {
+		method: 'POST',
+		body: new URLSearchParams({
+			action: 'hits',
+			uri: uri ?? decodeURIComponent(window.location.href).substring(0, 100),
+		}),
+	});
+};
+
 const init = () => {
-	const errorMessage = createError();
+	const message = createMessage();
 
 	const registerLink = createLink(noAccount);
 	loginForm.after(registerLink);
-	registerLink.after(errorMessage);
+	registerLink.after(message);
 
 	const loginLink = createLink(hasAccount);
 	loginLink.addEventListener('click', () => {
@@ -90,6 +111,7 @@ const init = () => {
 
 	registerLink.addEventListener('click', () => {
 		loginForm.removeChild(submitButton);
+		loginForm.removeChild(forgotPasswordButton);
 		registerLink.replaceWith(loginLink);
 		let paragraph = createParagraph();
 		let label = createLabel('Confirm Password');
@@ -130,10 +152,10 @@ const init = () => {
 		loginForm.appendChild(registerButton);
 
 		registerButton.addEventListener('click', async () => {
-			errorMessage.replaceChildren();
+			message.replaceChildren();
 			const errors = getError(firstName, lastName, emailInput, passwordInput, confirmPassword);
 			if (errors) {
-				errors.forEach(([, error]) => addError(errorMessage, error));
+				errors.forEach(([, error]) => addMessage(message, error));
 				return;
 			}
 			registerButton.disabled = true;
@@ -154,24 +176,51 @@ const init = () => {
 				if (!data.error) {
 					loginForm.submit();
 				} else {
-					addError(errorMessage, data.error);
+					addMessage(message, data.error);
 				}
 			} else {
-				addError(errorMessage, 'Registration failed');
+				addMessage(message, 'Registration failed');
 			}
 			registerButton.disabled = false;
 		});
 	});
 
-	(async () => {
-		await fetch('/request', {
+	forgotPasswordButton.addEventListener('click', async () => {
+		message.replaceChildren();
+		const error = getEmailError(emailInput);
+		if (error) {
+			addMessage(message, error);
+			return;
+		}
+		forgotPasswordButton.disabled = true;
+		const response = await fetch('/forget-password', {
 			method: 'POST',
-			body: new URLSearchParams({
-				action: 'hits',
-				uri: decodeURIComponent(window.location.href).substring(0, 100),
+			headers: {
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify({
+				email: emailInput.value,
 			}),
 		});
-	})();
+		if (response.ok) {
+			const data = await response.json();
+			if (!data.error) {
+				const successMessages = ['please check your inbox and follow the link to reset your password'];
+				if (data.message) {
+					successMessages.unshift(data.message);
+				}
+				successMessages.forEach((msg) => addMessage(message, msg, 'success'));
+				emailInput.value = '';
+			} else {
+				addMessage(message, data.error);
+			}
+		} else {
+			addMessage(message, 'Forgot password request failed');
+		}
+		forgotPasswordButton.disabled = false;
+	});
+
+	hit();
 };
 
 init();

@@ -135,36 +135,43 @@ const renderLogin = (res: Response, request: AuthorizationRequest, errorMessage 
 	<link rel="stylesheet" href="../style/oidc.css">
 	<title>Single Sign-On</title>
 </head>
-<body style="font:16px sans-serif;max-width:28rem;margin:3rem auto;padding:0 1rem">
-	<h2>Sign in to ${Clients[request.clientId]}</h2>
-	<p>This authorization server is asking you to sign in.</p>
+<body>
+	<h2>Single Sign-On (SSO)</h2>
+	<p>This authorization server is asking you to sign in to ${Clients[request.clientId]}.</p>
 	<p>The configured client is pre-approved for: <code>${escapeHtml(request.scope)}</code></p>
 	${errorMessage ? `<p role="alert" class="error">${escapeHtml(errorMessage)}</p>` : ''}
     <form id="login-form" method="post" action="/authorize">
       ${hiddenFields}
       <p>
-        <label
-          >Email<br /><input
-            id="email"
-            name="email"
-            type="email"
-            autocomplete="username"
-            placeholder="Email"
-            required
-        /></label>
+        <label>
+			Email
+			<br />
+			<input
+				id="email"
+				name="email"
+				type="email"
+				autocomplete="username"
+				placeholder="Email"
+				required
+    	    />
+		</label>
       </p>
       <p>
-        <label
-          >Password<br /><input
-            id="password"
-            name="password"
-            type="password"
-            autocomplete="current-password"
-            placeholder="Password"
-            required
-        /></label>
+        <label>
+			Password
+			<br />
+			<input
+				id="password"
+				name="password"
+				type="password"
+				autocomplete="current-password"
+				placeholder="Password"
+				required
+    	    />
+		</label>
       </p>
       <button id="submit-button" type="submit">Sign in and authorize</button>
+      <button id="forgot-password" type="button">I forgot my password</button>
     </form>
     <script src="../script/oidc.js"></script>
 </body>
