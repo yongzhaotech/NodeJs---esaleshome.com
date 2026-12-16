@@ -32,20 +32,19 @@ interface SessionEngine {
 	remove(sessionId: string | undefined, keys?: string[]): Promise<unknown>;
 }
 
-interface SiteConfig {
-	domain: string;
-}
-
 interface MailResponse {
 	success?: boolean;
 	error?: string;
 }
 
 interface MailEngine {
-	subject(value: string): void;
-	to(value: string): void;
-	html(value: string): void;
-	send(): Promise<MailResponse>;
+	send(message: {
+		subject: string;
+		to: string;
+		html?: string;
+		text?: string;
+		replyTo?: string;
+	}): Promise<MailResponse>;
 }
 
 const LANG_LABELS = require('../js/language').label(),
@@ -163,14 +162,15 @@ const forgetPassword = (req: Request, res: Response) => {
 					if (promise.error) {
 						return res.send({ error: promise.error });
 					} else {
-						mail.subject(LANG_LABELS.set_pwd_sub[lang]);
-						mail.to(email);
-						mail.html(helper.replace(template.get(`reset_password_email_${lang}`), {
+						mail.send({
+							subject: LANG_LABELS.set_pwd_sub[lang],
+							to: email,
+							html: helper.replace(template.get(`reset_password_email_${lang}`), {
 							acc_code: accCode,
 							first_name: account.first_name,
-							domain: (content.get('site_config') as SiteConfig).domain
-						}));
-						mail.send().then((response: MailResponse) => {
+								domain: process.env.PUBLIC_SITE_DOMAIN || 'react.laoye-frontend.ca'
+							})
+						}).then((response: MailResponse) => {
 							res.send(response.success ? { message: LANG_LABELS.reset_link_sent[lang] } : { error: response.error || LANG_LABELS.unknown_error[lang] });
 						}).catch(() => {
 							res.send({ error: LANG_LABELS.unknown_error[lang] });

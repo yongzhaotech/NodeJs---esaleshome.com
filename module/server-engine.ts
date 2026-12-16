@@ -55,11 +55,12 @@ const request = (req: Request, res: Response): void => {
 		if(error.length) {
 			res.send({error: error});
 		}else {
-			mail.subject(subject);
-			mail.replyTo(email);
-			mail.to(content.get('site_config').admin_email);
-			mail.html(message);
-			mail.send().then((response: MailResponse) => {
+			mail.send({
+				subject,
+				replyTo: email,
+				to: content.get('site_config').admin_email,
+				text: message
+			}).then((response: MailResponse) => {
 				res.send(response.success ? {message: LANG_LABELS.contact_sent[lang]} : {error: response.error || LANG_LABELS.unknown_error[lang]});
 			}).catch(() => {
 				res.send({error: LANG_LABELS.unknown_error[lang]});
@@ -93,19 +94,20 @@ const request = (req: Request, res: Response): void => {
 			if(!ad) {
 				res.send({error: LANG_LABELS.no_ad_found[lang]});
 			}else {
-				mail.subject(LANG_LABELS.friend_share_sub[lang]);
-				mail.replyTo(sender);
-				mail.to(friend);
-				mail.html(helper.replace(template.get(`email_to_friend_html_${lang}`), {
+				mail.send({
+					subject: LANG_LABELS.friend_share_sub[lang],
+					replyTo: sender,
+					to: friend,
+					html: helper.replace(template.get(`email_to_friend_html_${lang}`), {
 					name: ad.name,
 					id: aid,
 					sender: sender,
-					domain: content.get('site_config').domain,
+						domain: process.env.PUBLIC_SITE_DOMAIN || 'react.laoye-frontend.ca',
 					time: ad.create_time,
 					price: ad.currency ? LANG_LABELS[`currency_${ad.currency}`][lang] + helper.dollarValue(ad.price) : LANG_LABELS.c_free_offer[lang],
-					today: ad.today
-				}));
-				mail.send().then((response: MailResponse) => {
+						today: ad.today
+					})
+				}).then((response: MailResponse) => {
 					res.send(response.success ? {message: `${LANG_LABELS.link_sent[lang]} ${friend}`} : {error: response.error || LANG_LABELS.unknown_error[lang]});
 				}).catch((e: unknown) => {console.log(e);
 					res.send({error: LANG_LABELS.unknown_error[lang]});
@@ -148,10 +150,11 @@ const request = (req: Request, res: Response): void => {
 				let title = ad.contact_method.match(/\bemail\b/) ? LANG_LABELS.buddy[lang] : (lang === 'en' ? `${user.first_name} ${user.last_name}` : `${user.last_name} ${user.first_name}`),
 					rcpt = ad.contact_method.match(/\bemail\b/) ? ad.contact_email : user.email;
 
-				mail.subject(ad.name);
-				mail.replyTo(email);
-				mail.to(rcpt);
-				mail.html(helper.replace(template.get(`ask_poster_html_${lang}`), {
+				mail.send({
+					subject: ad.name,
+					replyTo: email,
+					to: rcpt,
+					html: helper.replace(template.get(`ask_poster_html_${lang}`), {
 					title: title,
 					email: email,
 					web_root: content.get('site_config').web_root,
@@ -160,10 +163,10 @@ const request = (req: Request, res: Response): void => {
 					time: ad.create_time,
 					price: ad.currency ? LANG_LABELS[`currency_${ad.currency}`][lang] + ad.price : '0.00',
 					message: helper.htmlParagraph(message),
-					domain: content.get('site_config').domain,
-					today: ad.today
-				}));
-				mail.send().then((response: MailResponse) => {
+						domain: process.env.PUBLIC_SITE_DOMAIN || 'react.laoye-frontend.ca',
+						today: ad.today
+					})
+				}).then((response: MailResponse) => {
 					res.send(response.success ? {message: LANG_LABELS.msg_sent_to_seller[lang]} : {error: response.error || LANG_LABELS.unknown_error[lang]});
 				}).catch(() => {
 					res.send({error: LANG_LABELS.unknown_error[lang]});

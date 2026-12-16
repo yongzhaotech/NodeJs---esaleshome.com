@@ -12,7 +12,7 @@ const mails = {
 <div style="height:25px;"></div>
 <div>Your friend [ [% sender %] ] recommends you the following item posted on our site</div>
 <div style="height:25px;"></div>
-<div>Item name: <a href="http://[% domain %]/ads/ad-detail/[% id %]" style="font-weight:bold;color:#0509a1;">[% name %]</a></div>
+<div>Item name: <a href="https://[% domain %]/ads/ad-detail/[% id %]" style="font-weight:bold;color:#0509a1;">[% name %]</a></div>
 <div>Posted: [% time %]</div>
 <div>Price: [% price %]</div>
 <div style="height:25px;"></div>
@@ -33,7 +33,7 @@ const mails = {
 <div style="height:25px;"></div>
 <div>你的朋友 【 [% sender %] 】 向你推荐刊登在本网站的一则广告</div>
 <div style="height:25px;"></div>
-<div>物品名称: <a href="http://[% domain %]/ads/ad-detail/[% id %]" style="font-weight:bold;color:#0509a1;">[% name %]</a></div>
+<div>物品名称: <a href="https://[% domain %]/ads/ad-detail/[% id %]" style="font-weight:bold;color:#0509a1;">[% name %]</a></div>
 <div>登载时间: [% time %]</div>
 <div>物品价钱: [% price %]</div>
 <div style="height:25px;"></div>
@@ -54,7 +54,7 @@ const mails = {
 <div style="height:25px;"></div>
 <div>A buyer shows interests in the following item you posted on this site</div>
 <div style="height:25px;"></div>
-<div>Item name: <a href="http://[% domain %]/ads/ad-detail/[% id %]" style="font-weight:bold;color:#0509a1;">[% name %]</a></div>
+<div>Item name: <a href="https://[% domain %]/ads/ad-detail/[% id %]" style="font-weight:bold;color:#0509a1;">[% name %]</a></div>
 <div>Posted: [% time %]</div>
 <div>Price: [% price %]</div>
 <div style="height:25px;"></div>
@@ -82,7 +82,7 @@ const mails = {
 <div style="height:25px;"></div>
 <div>有一买方对你在本网站登载的下面这则广告感兴趣</div>
 <div style="height:25px;"></div>
-<div>物品名称: <a href="http://[% domain %]/ads/ad-detail/[% id %]" style="font-weight:bold;color:#0509a1;">[% name %]</a></div>
+<div>物品名称: <a href="https://[% domain %]/ads/ad-detail/[% id %]" style="font-weight:bold;color:#0509a1;">[% name %]</a></div>
 <div>登载日期: [% time %]</div>
 <div>物品价钱: [% price %]</div>
 <div style="height:25px;"></div>
@@ -110,7 +110,7 @@ const mails = {
 	<div style="height:25px;"></div>
 	<div>This email is generated based on your request.</div>
 	<div>Please follow the link below to reset your password.</div>
-	<div>[ <a href="http://[% domain %]/ads/set-pwd/[% acc_code %]en" style="font-weight:bold;">reset password</a> ]</div>
+	<div>[ <a href="https://[% domain %]/ads/set-pwd/[% acc_code %]en" style="font-weight:bold;">reset password</a> ]</div>
 	<div style="height:25px;"></div>
 	<div>Thanks</div>
 	<div>[% domain %]</div>
@@ -128,7 +128,7 @@ const mails = {
 	<div style="height:25px;"></div>
 	<div>这是据你的要求由系统自动生成的电子邮件。</div>
 	<div>请点击下面的连接重新设置你的密码。</div>
-	<div>【 <a href="http://[% domain %]/ads/set-pwd/[% acc_code %]cn" style="font-weight:bold;">重新设置密码</a> 】</div>
+	<div>【 <a href="https://[% domain %]/ads/set-pwd/[% acc_code %]cn" style="font-weight:bold;">重新设置密码</a> 】</div>
 	<div style="height:25px;"></div>
 	<div>谢谢</div>
 	<div>[% domain %]</div>
