@@ -179,7 +179,7 @@ const init = () => {
 					hit(`register success ${emailInput.value}`);
 					loginForm.submit();
 				} else {
-					hit(`register failed ${data.error}: ${emailInput.value}`);
+					hit(`${data.error}: ${emailInput.value}`);
 					addMessage(message, data.error);
 				}
 			} else {
@@ -210,7 +210,7 @@ const init = () => {
 		if (response.ok) {
 			const data = await response.json();
 			if (!data.error) {
-				hit('forgot password success');
+				hit(`forgot password success ${emailInput.value}`);
 				const successMessages = ['please check your inbox and follow the link to reset your password'];
 				if (data.message) {
 					successMessages.unshift(data.message);
@@ -218,7 +218,7 @@ const init = () => {
 				successMessages.forEach((msg) => addMessage(message, msg, 'success'));
 				emailInput.value = '';
 			} else {
-				hit(`forgot password failed ${data.error}: ${emailInput.value}`);
+				hit(`${data.error}: ${emailInput.value}`);
 				addMessage(message, data.error);
 			}
 		} else {
