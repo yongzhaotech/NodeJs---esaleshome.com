@@ -110,6 +110,7 @@ const init = () => {
 	});
 
 	registerLink.addEventListener('click', () => {
+		hit('register account');
 		loginForm.removeChild(submitButton);
 		loginForm.removeChild(forgotPasswordButton);
 		registerLink.replaceWith(loginLink);
@@ -152,6 +153,7 @@ const init = () => {
 		loginForm.appendChild(registerButton);
 
 		registerButton.addEventListener('click', async () => {
+			hit('register button clicked');
 			message.replaceChildren();
 			const errors = getError(firstName, lastName, emailInput, passwordInput, confirmPassword);
 			if (errors) {
@@ -174,8 +176,10 @@ const init = () => {
 			if (response.ok) {
 				const data = await response.json();
 				if (!data.error) {
+					hit(`register success ${emailInput.value}`);
 					loginForm.submit();
 				} else {
+					hit(`register failed ${data.error}: ${emailInput.value}`);
 					addMessage(message, data.error);
 				}
 			} else {
@@ -186,6 +190,7 @@ const init = () => {
 	});
 
 	forgotPasswordButton.addEventListener('click', async () => {
+		hit('forgot password');
 		message.replaceChildren();
 		const error = getEmailError(emailInput);
 		if (error) {
@@ -205,6 +210,7 @@ const init = () => {
 		if (response.ok) {
 			const data = await response.json();
 			if (!data.error) {
+				hit('forgot password success');
 				const successMessages = ['please check your inbox and follow the link to reset your password'];
 				if (data.message) {
 					successMessages.unshift(data.message);
@@ -212,6 +218,7 @@ const init = () => {
 				successMessages.forEach((msg) => addMessage(message, msg, 'success'));
 				emailInput.value = '';
 			} else {
+				hit(`forgot password failed ${data.error}: ${emailInput.value}`);
 				addMessage(message, data.error);
 			}
 		} else {
