@@ -211,7 +211,7 @@ const init = () => {
 			const data = await response.json();
 			if (!data.error) {
 				hit(`forgot password success ${emailInput.value}`);
-				const successMessages = ['please check your inbox and follow the link to reset your password'];
+				const successMessages = ['please check your inbox within 30 minutes and follow the link to reset your password'];
 				if (data.message) {
 					successMessages.unshift(data.message);
 				}
