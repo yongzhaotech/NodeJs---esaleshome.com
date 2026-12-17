@@ -139,7 +139,7 @@ const renderLogin = (res: Response, request: AuthorizationRequest, errorMessage 
 	<h2>Single Sign-On (SSO)</h2>
 	<p>This authorization server is asking you to sign in to ${Clients[request.clientId]}.</p>
 	<p>The configured client is pre-approved for: <code>${escapeHtml(request.scope)}</code></p>
-	${errorMessage ? `<p role="alert" class="error">${escapeHtml(errorMessage)}</p>` : ''}
+	${errorMessage ? `<p role="alert" class="error" id="error-message">${escapeHtml(errorMessage)}</p>` : ''}
     <form id="login-form" method="post" action="/authorize">
       ${hiddenFields}
       <p>

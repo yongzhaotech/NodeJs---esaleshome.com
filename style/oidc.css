@@ -31,14 +31,20 @@ input.error {
 	border-right-width: 5px;
 }
 
-div.clickable {
+button.clickable {
+	display: block;
 	color: blue;
+	background: none;
+	border: none;
 	width: 60%;
 	font: 16px sans-serif;
 	padding: 0.3rem;
 	margin-top: 0.3rem;
-	cursor: pointer;
+	text-align: left;
+	text-decoration: underline;
 }
+
+p#error-message,
 ul li.error {
 	color: red;
 }

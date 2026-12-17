@@ -1,11 +1,15 @@
 const noAccount = "I don't have an account";
 const hasAccount = 'I already have an account';
-const register = document.getElementById('info-display');
 const loginForm = document.getElementById('login-form');
 const emailInput = document.getElementById('email');
 const passwordInput = document.getElementById('password');
 const submitButton = document.getElementById('submit-button');
 const forgotPasswordButton = document.getElementById('forgot-password');
+const errorMessage = document.getElementById('error-message');
+const confirmPassword = document.createElement('input');
+const firstName = document.createElement('input');
+const lastName = document.createElement('input');
+let message = null;
 
 const createParagraph = () => document.createElement('p');
 const createLabel = (text) => {
@@ -14,14 +18,16 @@ const createLabel = (text) => {
 	label.appendChild(document.createElement('br'));
 	return label;
 };
-const createLink = (text) => {
-	const link = document.createElement('div');
-	link.textContent = text;
-	link.classList.add('clickable');
-	return link;
+const createToggleButton = (text) => {
+	const button = document.createElement('button');
+	button.type = 'button';
+	button.textContent = text;
+	button.classList.add('clickable');
+	return button;
 };
 const createMessage = () => {
 	const message = document.createElement('ul');
+	message.setAttribute('aria-live', 'polite');
 	return message;
 };
 
@@ -36,7 +42,10 @@ const validEmail = (eml) => eml.match(/^\w+([-+.]\w+)*@\w+([-.]\w+)*\.\w+([-.]\w
 
 const validPassword = (pwd) => pwd.match(/[a-z]+/i) && pwd.match(/\d+/) && pwd.length >= 10 && !pwd.match(/\s/);
 
-const validName = (name) => name.match(/^[a-z]+$/i);
+const validName = (name) => {
+	const trimmedName = name.trim();
+	return trimmedName.length > 0 && Array.from(trimmedName).length <= 30;
+};
 
 const getError = (firstName, lastName, email, password, confirmPassword) => {
 	const errors = [];
@@ -87,80 +96,114 @@ const getEmailError = (email) => {
 	return null;
 };
 
-const hit = async (uri) => {
-	await fetch('/request', {
-		method: 'POST',
-		body: new URLSearchParams({
-			action: 'hits',
-			uri: uri ?? decodeURIComponent(window.location.href).substring(0, 100),
-		}),
+const clearMessages = () => {
+	if (errorMessage) {
+		errorMessage.replaceChildren();
+	}
+	if (message) {
+		message.replaceChildren();
+	}
+};
+
+const clearRegistrationFields = () => {
+	[emailInput, passwordInput, confirmPassword, firstName, lastName].forEach((field) => field.classList.remove('error'));
+	[confirmPassword, firstName, lastName].forEach((field) => {
+		field.value = '';
 	});
 };
 
+const hit = async (uri) => {
+	try {
+		await fetch('/request', {
+			method: 'POST',
+			body: new URLSearchParams({
+				action: 'hits',
+				uri: uri ?? window.location.pathname.substring(0, 100),
+			}),
+		});
+	} catch {
+		// Tracking should never interrupt sign-in or registration.
+	}
+};
+
 const init = () => {
-	const message = createMessage();
+	message = createMessage();
 
-	const registerLink = createLink(noAccount);
-	loginForm.after(registerLink);
-	registerLink.after(message);
+	const extraFields = document.createDocumentFragment();
+	let paragraph = createParagraph();
+	let label = createLabel('Confirm Password');
 
-	const loginLink = createLink(hasAccount);
-	loginLink.addEventListener('click', () => {
-		window.location.reload();
-	});
+	confirmPassword.type = 'password';
+	confirmPassword.name = 'confirm-password';
+	confirmPassword.required = true;
+	confirmPassword.placeholder = 'Confirm Password';
+	label.appendChild(confirmPassword);
+	paragraph.appendChild(label);
+	extraFields.appendChild(paragraph);
 
-	registerLink.addEventListener('click', () => {
-		hit('register account');
+	paragraph = createParagraph();
+	label = createLabel('First Name');
+	firstName.type = 'text';
+	firstName.name = 'first-name';
+	firstName.required = true;
+	firstName.placeholder = 'First Name';
+	label.appendChild(firstName);
+	paragraph.appendChild(label);
+	extraFields.appendChild(paragraph);
+
+	paragraph = createParagraph();
+	label = createLabel('Last Name');
+	lastName.type = 'text';
+	lastName.name = 'last-name';
+	lastName.required = true;
+	lastName.placeholder = 'Last Name';
+	label.appendChild(lastName);
+	paragraph.appendChild(label);
+	extraFields.appendChild(paragraph);
+
+	const registerButton = document.createElement('button');
+	registerButton.type = 'button';
+	registerButton.textContent = 'Register and authorize';
+
+	const extraFieldsContainer = document.createElement('div');
+	extraFieldsContainer.appendChild(extraFields);
+	extraFieldsContainer.appendChild(registerButton);
+
+	const haveNoAccountButton = createToggleButton(noAccount);
+	loginForm.after(haveNoAccountButton);
+	haveNoAccountButton.after(message);
+
+	const haveAccountButton = createToggleButton(hasAccount);
+
+	haveNoAccountButton.addEventListener('click', () => {
+		void hit('register account');
+		clearMessages();
+		clearRegistrationFields();
 		loginForm.removeChild(submitButton);
 		loginForm.removeChild(forgotPasswordButton);
-		registerLink.replaceWith(loginLink);
-		let paragraph = createParagraph();
-		let label = createLabel('Confirm Password');
-		const confirmPassword = document.createElement('input');
-		confirmPassword.type = 'password';
-		confirmPassword.name = 'confirm-password';
-		confirmPassword.required = true;
-		confirmPassword.placeholder = 'Confirm Password';
-		label.appendChild(confirmPassword);
-		paragraph.appendChild(label);
-		loginForm.appendChild(paragraph);
+		haveNoAccountButton.replaceWith(haveAccountButton);
+		loginForm.appendChild(extraFieldsContainer);
+	});
 
-		paragraph = createParagraph();
-		label = createLabel('First Name');
-		const firstName = document.createElement('input');
-		firstName.type = 'text';
-		firstName.name = 'first_name';
-		firstName.required = true;
-		firstName.placeholder = 'First Name';
-		label.appendChild(firstName);
-		paragraph.appendChild(label);
-		loginForm.appendChild(paragraph);
+	haveAccountButton.addEventListener('click', () => {
+		clearMessages();
+		clearRegistrationFields();
+		loginForm.appendChild(submitButton);
+		loginForm.appendChild(forgotPasswordButton);
+		haveAccountButton.replaceWith(haveNoAccountButton);
+		extraFieldsContainer.remove();
+	});
 
-		paragraph = createParagraph();
-		label = createLabel('Last Name');
-		const lastName = document.createElement('input');
-		lastName.type = 'text';
-		lastName.name = 'last_name';
-		lastName.required = true;
-		lastName.placeholder = 'Last Name';
-		label.appendChild(lastName);
-		paragraph.appendChild(label);
-		loginForm.appendChild(paragraph);
-
-		const registerButton = document.createElement('button');
-		registerButton.type = 'button';
-		registerButton.textContent = 'Register and authorize';
-		loginForm.appendChild(registerButton);
-
-		registerButton.addEventListener('click', async () => {
-			hit('register button clicked');
-			message.replaceChildren();
-			const errors = getError(firstName, lastName, emailInput, passwordInput, confirmPassword);
-			if (errors) {
-				errors.forEach(([, error]) => addMessage(message, error));
-				return;
-			}
-			registerButton.disabled = true;
+	registerButton.addEventListener('click', async () => {
+		void hit('register button clicked');
+		clearMessages();
+		const errors = getError(firstName, lastName, emailInput, passwordInput, confirmPassword);
+		if (errors) {
+			errors.forEach(([, error]) => addMessage(message, error));
+			return;
+		}
+		registerButton.disabled = true;
+		try {
 			const response = await fetch('/register', {
 				method: 'POST',
 				headers: {
@@ -173,58 +216,67 @@ const init = () => {
 					password: passwordInput.value,
 				}),
 			});
-			if (response.ok) {
-				const data = await response.json();
-				if (!data.error) {
-					hit(`register success ${emailInput.value}`);
-					loginForm.submit();
-				} else {
-					hit(`${data.error}: ${emailInput.value}`);
-					addMessage(message, data.error);
-				}
-			} else {
+			if (!response.ok) {
 				addMessage(message, 'Registration failed');
+				return;
 			}
+			const data = await response.json();
+			if (!data.error) {
+				void hit('register success');
+				loginForm.submit();
+			} else {
+				void hit('register error');
+				addMessage(message, data.error);
+			}
+		} catch {
+			addMessage(message, 'Registration failed. Check your connection and try again.');
+		} finally {
 			registerButton.disabled = false;
-		});
+		}
 	});
 
 	forgotPasswordButton.addEventListener('click', async () => {
-		hit('forgot password');
-		message.replaceChildren();
+		void hit('forgot password');
+		clearMessages();
 		const error = getEmailError(emailInput);
 		if (error) {
 			addMessage(message, error);
 			return;
 		}
 		forgotPasswordButton.disabled = true;
-		const response = await fetch('/forget-password', {
-			method: 'POST',
-			headers: {
-				'Content-Type': 'application/json',
-			},
-			body: JSON.stringify({
-				email: emailInput.value,
-			}),
-		});
-		if (response.ok) {
+		try {
+			const response = await fetch('/forget-password', {
+				method: 'POST',
+				headers: {
+					'Content-Type': 'application/json',
+				},
+				body: JSON.stringify({
+					email: emailInput.value,
+				}),
+			});
+			if (!response.ok) {
+				addMessage(message, 'Forgot password request failed');
+				return;
+			}
 			const data = await response.json();
 			if (!data.error) {
-				hit(`forgot password success ${emailInput.value}`);
-				const successMessages = ['please check your inbox within 30 minutes and follow the link to reset your password'];
+				void hit('forgot password success');
+				const successMessages = [
+					'please check your inbox within 30 minutes and follow the link to reset your password',
+				];
 				if (data.message) {
 					successMessages.unshift(data.message);
 				}
 				successMessages.forEach((msg) => addMessage(message, msg, 'success'));
-				emailInput.value = '';
 			} else {
-				hit(`${data.error}: ${emailInput.value}`);
+				void hit('forgot password error');
 				addMessage(message, data.error);
 			}
-		} else {
-			addMessage(message, 'Forgot password request failed');
+		} catch {
+			addMessage(message, 'Forgot password request failed. Check your connection and try again.');
+		} finally {
+			forgotPasswordButton.disabled = false;
 		}
-		forgotPasswordButton.disabled = false;
 	});
 
 	hit();
