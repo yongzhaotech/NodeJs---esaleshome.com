@@ -106,7 +106,9 @@ const clearMessages = () => {
 };
 
 const clearRegistrationFields = () => {
-	[emailInput, passwordInput, confirmPassword, firstName, lastName].forEach((field) => field.classList.remove('error'));
+	[emailInput, passwordInput, confirmPassword, firstName, lastName].forEach((field) =>
+		field.classList.remove('error')
+	);
 	[confirmPassword, firstName, lastName].forEach((field) => {
 		field.value = '';
 	});
@@ -118,7 +120,7 @@ const hit = async (uri) => {
 			method: 'POST',
 			body: new URLSearchParams({
 				action: 'hits',
-				uri: uri ?? window.location.pathname.substring(0, 100),
+				uri: uri ?? decodeURIComponent(document.location.href).substring(0, 120),
 			}),
 		});
 	} catch {
@@ -175,8 +177,12 @@ const init = () => {
 
 	const haveAccountButton = createToggleButton(hasAccount);
 
+	submitButton.addEventListener('click', () => {
+		void hit('submit button clicked');
+	});
+
 	haveNoAccountButton.addEventListener('click', () => {
-		void hit('register account');
+		void hit('switch to register');
 		clearMessages();
 		clearRegistrationFields();
 		loginForm.removeChild(submitButton);
@@ -186,6 +192,7 @@ const init = () => {
 	});
 
 	haveAccountButton.addEventListener('click', () => {
+		void hit('switch to login');
 		clearMessages();
 		clearRegistrationFields();
 		loginForm.appendChild(submitButton);
