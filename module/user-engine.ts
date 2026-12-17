@@ -2,34 +2,16 @@
 
 import type { Request, Response } from 'express';
 import type { QueryValues } from 'mysql2';
-import { mysql as sql, QueryResponse, DatabaseRow } from '../utils';
+import { mysql as sql, QueryResponse, DatabaseRow, getAuthenticatedAccount, type AuthenticatedAccount } from '../utils';
 import { hashPassword } from '../utils/password';
 
 interface UserSession extends DatabaseRow {
 	id: number | string;
 	email: string;
 	password?: string;
-	last_sign_in?: string | null;
 	first_name: string;
 	last_name: string;
 	access_level: number;
-}
-
-interface VisitorSession {
-	v_ad_id: number | string;
-	v_user_id: number | string;
-}
-
-interface SessionResponse {
-	sessionId: string;
-}
-
-interface SessionEngine {
-	exist(sessionId: string | undefined): boolean;
-	get(sessionId: string, key: string): unknown;
-	create(): Promise<SessionResponse>;
-	set(sessionId: string, data: Record<string, unknown>): Promise<unknown>;
-	remove(sessionId: string | undefined, keys?: string[]): Promise<unknown>;
 }
 
 interface MailResponse {
@@ -48,18 +30,11 @@ interface MailEngine {
 }
 
 const LANG_LABELS = require('../js/language').label(),
-	session: SessionEngine = require('./session'),
 	helper = require('./helper'),
 	config: { deleteAdvertise(id: unknown): Promise<unknown> } = require('./ad-config'),
 	mail: MailEngine = require('./email'),
 	advertise = require('./ad-engine'),
-	content = require('../js/static-content'),
 	template = require('../js/mail-template');
-
-const confidentialize = (user: UserSession): void => {
-	delete user.password;
-	delete user.last_sign_in;
-};
 
 const userAdvertiseDetail = (req: Request, res: Response, bind: QueryValues[]) => {
 	const lang = req.cookies.lang;
@@ -237,17 +212,16 @@ const resetPassword = (req: Request, res: Response) => {
 	}
 };
 
-const workUserData = (req: Request, res: Response) => {
-	let action = req.body.action,
-		lang = req.cookies.lang,
-		error = [],
-		user: UserSession | null = (session.exist(req.cookies.session_id) && session.get(req.cookies.session_id!, 'user') as UserSession) || null;
+const workUserData = async (req: Request, res: Response) => {
+	const lang = req.cookies.lang,
+		user: AuthenticatedAccount | null = res.locals.authenticatedAccount ?? await getAuthenticatedAccount(req.cookies.session_id);
 
-	if (user === null) {
+	if (!user) {
 		res.send({ error: LANG_LABELS.sign_outed[lang] });
 		return;
 	}
 	const currentUser = user;
+	const action = req.body.action;
 
 	if (action === 'delete_user_advertise') {
 		config.deleteAdvertise(req.body.advertise_id).then(success => {
@@ -276,7 +250,8 @@ const workUserData = (req: Request, res: Response) => {
 	} else if (action === 'change_user_profile') {
 		const firstName = (req.body.first_name || '').trim(),
 			lastName = (req.body.last_name || '').trim(),
-			password = req.body.password;
+			password = req.body.password || '',
+			error: string[] = [];
 
 		if (firstName === '') {
 			error.push(LANG_LABELS.r_first_name[lang]);
@@ -292,17 +267,10 @@ const workUserData = (req: Request, res: Response) => {
 			res.send({ error: error });
 		} else {
 			let update: Partial<UserSession> & Record<string, unknown> = { first_name: firstName, last_name: lastName };
-			const saveProfile = () => {
-				const updatedUser = { ...currentUser, ...update };
-				confidentialize(updatedUser);
-				return session.set(req.cookies.session_id, { user: updatedUser }).then(() =>
-					sql.executeQuery('update', 'user', { id: currentUser.id }, update)
-				).then(promise => {
-					res.send(promise.ok ? { message: LANG_LABELS.edit_profile_done[lang] } : { error: promise.error });
-				});
-			};
 			const passwordHashPromise = password !== '' ? hashPassword(password).then(passwordHash => { update.password = passwordHash; }) : Promise.resolve();
-			void passwordHashPromise.then(saveProfile).catch(() => {
+			void passwordHashPromise.then(() => sql.executeQuery('update', 'user', { id: currentUser.id }, update)).then(promise => {
+				res.send(promise.ok ? { message: LANG_LABELS.edit_profile_done[lang] } : { error: promise.error });
+			}).catch(() => {
 				res.send({ error: LANG_LABELS.unknown_error[lang] });
 			});
 		}
@@ -312,40 +280,7 @@ const workUserData = (req: Request, res: Response) => {
 	}
 };
 
-const workVisitorData = (req: Request, res: Response) => {
-	let lang = req.cookies.lang,
-		visitor: VisitorSession | null = (session.exist(req.cookies.session_id) && session.get(req.cookies.session_id!, 'visitor') as VisitorSession) || null;
-
-	if (!visitor) {
-		return res.send({ error: LANG_LABELS.visitor_in_err[lang] });
-	}
-
-	config.deleteAdvertise(visitor.v_ad_id).then(success => {
-		session.remove(req.cookies.session_id, ['visitor']).then(() => {
-			;
-			res.send({ ok: 1 });
-		}).catch(() => {
-			res.send({ error: LANG_LABELS.unknown_error[lang] });
-		});
-	}).catch(() => {
-		res.send({ error: LANG_LABELS.unknown_error[lang] });
-	});
-};
-
-const fetchVisitorAdvertise = (req: Request, res: Response) => {
-	let lang = req.cookies.lang,
-		visitor: VisitorSession | null = (session.exist(req.cookies.session_id) && session.get(req.cookies.session_id!, 'visitor') as VisitorSession) || null;
-
-	if (visitor) {
-		userAdvertiseDetail(req, res, [1, visitor.v_user_id, visitor.v_ad_id]);
-	} else {
-		res.send(LANG_LABELS.unknown_error[lang]);
-	}
-};
-
 exports.register = register;
 exports.forgetPassword = forgetPassword;
 exports.resetPassword = resetPassword;
 exports.workUserData = workUserData;
-exports.workVisitorData = workVisitorData;
-exports.fetchVisitorAdvertise = fetchVisitorAdvertise;

@@ -2,7 +2,7 @@
 
 import type { Request, Response } from 'express';
 import type { QueryValues } from 'mysql2';
-import { mysql as sql } from '../utils';
+import { mysql as sql, getAuthenticatedAccount, type AuthenticatedAccount } from '../utils';
 import { Query } from 'mysql2/typings/mysql/lib/protocol/sequences/Query';
 
 type DatabaseRow = Record<string, any>;
@@ -12,27 +12,10 @@ interface AdConfig {
 	deletePhoto(...args: any[]): Promise<unknown>;
 }
 
-interface AdSession {
-	exist(sessionId: string | undefined): boolean;
-	get(sessionId: string, key: string): unknown;
-	remove(sessionId: string | undefined, keys?: string[]): Promise<unknown>;
-}
-
-interface AdUser extends DatabaseRow {
-	id: number | string;
-}
-
-interface VisitorSession extends DatabaseRow {
-	v_ad_id: number | string;
-	v_user_id: number | string;
-	v_post_id: string;
-}
-
 const LANG_LABELS = require('../js/language').label(),
 	config: AdConfig = require('./ad-config'),
 	helper = require('./helper'),
-	content: { get(key: string): any } = require('../js/static-content'),
-	session: AdSession = require('./session');
+	content: { get(key: string): any } = require('../js/static-content');
 
 const processAdvertise = (ad: Record<string, any>): void => {
 	if (ad.picture_ids === null) {
@@ -371,7 +354,13 @@ const lists = (req: Request, res: Response) => {
 	});
 };
 
-const postAdvertise = (req: Request, res: Response) => {
+const postAdvertise = async (req: Request, res: Response) => {
+	const lang = req.cookies.lang,
+		user: AuthenticatedAccount | null = res.locals.authenticatedAccount ?? await getAuthenticatedAccount(req.cookies.session_id);
+	if (!user) {
+		return res.send({ sessionExpire: LANG_LABELS.not_sign_in[lang] });
+	}
+
 	let categoryId = +req.body.category,
 		itemId = +req.body.item,
 		name = (req.body.ad_name || '').trim(),
@@ -386,9 +375,7 @@ const postAdvertise = (req: Request, res: Response) => {
 		contactMethod = (req.body.contact_method || '').trim(),
 		province = +req.body.province,
 		city = +req.body.city,
-		lang = req.cookies.lang,
-		error = [],
-		user = (session.exist(req.cookies.session_id) && session.get(req.cookies.session_id!, 'user') as AdUser) || null;
+		error: string[] = [];
 
 	if (!categoryId) {
 		error.push(LANG_LABELS.r_category[lang]);
@@ -424,10 +411,9 @@ const postAdvertise = (req: Request, res: Response) => {
 		return;
 	}
 
-	let userId = user ? user.id : 0,
-		postId = user ? '' : ('' + Date.now()).substring(8);
+	const postId = '';
 
-	sql.executeStmt('insert into advertise (user_id, category_id, item_id, name, is_free, price, currency, description,	contact_method,	contact_phone, contact_email, main_picture_id, address,	city_id, province_id, active, create_time, post_id) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,now(),?)', [userId, categoryId, itemId, name, +isFree, price, currency, description, contactMethod, phone, email, mainPict, address, city, province, 1, postId]).then(promise => {
+	sql.executeStmt('insert into advertise (user_id, category_id, item_id, name, is_free, price, currency, description,	contact_method,	contact_phone, contact_email, main_picture_id, address,	city_id, province_id, active, create_time, post_id) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,now(),?)', [user.id, categoryId, itemId, name, +isFree, price, currency, description, contactMethod, phone, email, mainPict, address, city, province, 1, postId]).then(promise => {
 		if (promise.error) {
 			res.send({ error: promise.error });
 		} else {
@@ -435,16 +421,6 @@ const postAdvertise = (req: Request, res: Response) => {
 				success = config.processPhoto(req, advertiseId, mainPict);
 			Promise.all(success).then(p => {
 				let msgs = [`[ ${name} ] ${LANG_LABELS.ad_added[lang]}!`];
-				if (postId) {
-					let info: Record<string, string> = {};
-					if (phone) { info.phone = phone; }
-					if (email) { info.email = email; }
-					msgs.push(`${LANG_LABELS.remember[lang]}:`);
-					msgs.push(`${LANG_LABELS.post_id[lang]}: ${postId}`);
-					Object.keys(info).forEach(key => {
-						msgs.push(`${LANG_LABELS[key][lang]}: ${info[key]}`);
-					});
-				}
 				res.send({ message: msgs, load: advertiseId });
 			}).catch(() => {
 				res.send({ error: LANG_LABELS.unknown_error[lang] });
@@ -455,7 +431,13 @@ const postAdvertise = (req: Request, res: Response) => {
 	});
 };
 
-const EditAdvertise = (req: Request, res: Response) => {
+const EditAdvertise = async (req: Request, res: Response) => {
+	const lang = req.cookies.lang,
+		user: AuthenticatedAccount | null = res.locals.authenticatedAccount ?? await getAuthenticatedAccount(req.cookies.session_id);
+	if (!user) {
+		return res.send({ sessionExpire: LANG_LABELS.not_sign_in[lang] });
+	}
+
 	let id = +req.body.advertise_id,
 		category_id = +req.body.category,
 		item_id = +req.body.item,
@@ -471,9 +453,7 @@ const EditAdvertise = (req: Request, res: Response) => {
 		contact_method = (req.body.contact_method || '').trim(),
 		province = +req.body.province,
 		city = +req.body.city,
-		lang = req.cookies.lang,
-		error = [],
-		user: AdUser | null = (session.exist(req.cookies.session_id) && session.get(req.cookies.session_id!, 'user') as AdUser) || null;
+		error: string[] = [];
 
 	if (!category_id) {
 		error.push(LANG_LABELS.r_category[lang]);
@@ -505,10 +485,6 @@ const EditAdvertise = (req: Request, res: Response) => {
 		res.send({ error: error });
 		return;
 	}
-	if (!user) {
-		return res.send({ error: LANG_LABELS.unknown_error[lang] });
-	}
-
 	config.deletePhoto(req, id, user).then(success => {
 		let advertise = {
 			category_id: category_id,
@@ -539,114 +515,10 @@ const EditAdvertise = (req: Request, res: Response) => {
 	});
 };
 
-const EditVisitorAdvertise = (req: Request, res: Response) => {
-	let lang = req.cookies.lang,
-		visitor = (session.exist(req.cookies.session_id) && session.get(req.cookies.session_id!, 'visitor') as VisitorSession) || null;
-
-	if (!visitor) {
-		return res.send({ error: LANG_LABELS.visitor_in_err[lang] });
-	}
-
-	let id = visitor.v_ad_id,
-		uid = visitor.v_user_id,
-		post_id = visitor.v_post_id,
-		category_id = +req.body.category,
-		item_id = +req.body.item,
-		name = (req.body.ad_name || '').trim(),
-		email = (req.body.contact_email || '').trim().toLowerCase(),
-		phone = (req.body.contact_phone || '').trim(),
-		is_free = (req.body.is_free || '').trim(),
-		price = +req.body.price || 0.00,
-		currency = (req.body.currency || '').trim(),
-		description = (req.body.description || '').trim(),
-		address = (req.body.address || '').trim(),
-		main_pict = +req.body.main_picture_id,
-		contact_method = (req.body.contact_method || '').trim(),
-		province = +req.body.province,
-		city = +req.body.city,
-		error = [];
-
-	if (!category_id) {
-		error.push(LANG_LABELS.r_category[lang]);
-	}
-	if (!item_id) {
-		error.push(LANG_LABELS.r_item[lang]);
-	}
-	if (name === '') {
-		error.push(LANG_LABELS.r_ad_name[lang]);
-	}
-	if (is_free === '') {
-		error.push(LANG_LABELS.r_is_free[lang]);
-	}
-	if (contact_method === '') {
-		error.push(LANG_LABELS.r_contact_method[lang]);
-	} else {
-		if (contact_method.match(/\bcontact_phone\b/) && !helper.validPhone(phone)) {
-			error.push(LANG_LABELS.w_contact_phone[lang]);
-		}
-	}
-	if (!province) {
-		error.push(LANG_LABELS.r_province[lang]);
-	}
-	if (!city) {
-		error.push(LANG_LABELS.r_city[lang]);
-	}
-
-	if (error.length) {
-		res.send({ error: error });
-		return;
-	}
-
-	config.deletePhoto(req, id, visitor).then(success => {
-		let advertise = {
-			category_id: category_id,
-			item_id: item_id,
-			name: name,
-			is_free: +is_free,
-			price: price,
-			currency: currency,
-			description: description,
-			contact_method: contact_method,
-			contact_phone: phone,
-			contact_email: email,
-			address: address,
-			city_id: city,
-			province_id: province
-		};
-
-		sql.executeQuery('update', 'advertise', { id: id, user_id: uid }, advertise).then(success => {
-			Promise.all(config.processPhoto(req, id, main_pict)).then(p => {
-				let msgs = [`[ ${name} ] ${LANG_LABELS.ad_updated[lang]}!`],
-					info: Record<string, string> = {};
-				if (phone) { info.phone = phone; }
-				if (email) { info.email = email; }
-				msgs.push(`${LANG_LABELS.remember[lang]}:`);
-				msgs.push(`${LANG_LABELS.post_id[lang]}: ${post_id}`);
-				Object.keys(info).forEach(key => {
-					msgs.push(`${LANG_LABELS[key][lang]}: ${info[key]}`);
-				});
-				session.remove(req.cookies.session_id, ['visitor']).then(() => {
-					;
-					res.send({ message: msgs, load: id });
-				}).catch(() => {
-					res.send({ error: LANG_LABELS.unknown_error[lang] });
-				});
-			}).catch(() => {
-				res.send({ error: LANG_LABELS.unknown_error[lang] });
-			});
-		}).catch(() => {
-			res.send({ error: LANG_LABELS.unknown_error[lang] });
-		});
-	}).catch(() => {
-		res.send({ error: LANG_LABELS.unknown_error[lang] });
-	});
-};
-
 exports.processAdvertise = processAdvertise;
 exports.detail = detail;
 exports.search = search;
 exports.lists = lists;
 exports.postAdvertise = postAdvertise;
 exports.EditAdvertise = EditAdvertise;
-exports.EditVisitorAdvertise = EditVisitorAdvertise;
 exports.getlists = getlists;

@@ -13,12 +13,7 @@ interface MailResponse {
 	error?: string;
 }
 
-interface SessionResponse {
-	sessionId: string;
-}
-
 const LANG_LABELS = require('../js/language').label(), 
-	session = require('./session'),
 	mail = require('./email'),
 	helper = require('./helper'),
 	content = require('../js/static-content'),
@@ -200,26 +195,6 @@ const request = (req: Request, res: Response): void => {
 		}else {
 			res.send({error: LANG_LABELS.unknown_error[lang]});
 		}
-	}else if(action === 'find_visitor_ad') {
-		const emailPhone = (req.body.email_phone || '').toLowerCase(),
-			postId = (req.body.post_id || '').trim();
-			
-		sql.executeQuery('select id, user_id from advertise where post_id=? and (contact_phone=? or contact_email=?)', [postId, emailPhone, emailPhone]).then((promise: QueryResponse) => {
-			let ad = (promise.data && promise.data[0]) || null;
-			if(ad) {
-				let [id, uid] = [ad.id, ad.user_id];
-				session.create(req.cookies.session_id || null).then((promise: SessionResponse) => {
-					session.set(promise.sessionId, {visitor: {v_ad_id: id, v_user_id: uid, v_post_id: postId}}).then(() => {
-					res.cookie('session_id', promise.sessionId);
-						res.send({ok: 1});						
-					});
-				});
-			}else {
-				res.send({error: LANG_LABELS.no_retrieve_result[lang]});
-			}
-		}).catch(() => {
-			res.send({error: LANG_LABELS.unknown_error[lang]});
-		});			
 	}else {
 		res.send({error: LANG_LABELS.unknown_error[lang]});
 	}

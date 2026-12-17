@@ -2,7 +2,7 @@ type CookieOptions = {
     httpOnly: boolean;
     secure: boolean;
     sameSite: 'strict' | 'lax';
-    domain: string,  // <-- Shares the cookie across all *.app.test subdomains
+    domain: string,  // <-- Shares the cookie across all *.laoye-frontend.ca subdomains
     path: '/',
 };
 
@@ -47,8 +47,6 @@ const refreshTokenExpiresIn = '7d';
 const secret = process.env.JWT_SECRET as string;
 
 const refreshSecret = process.env.JWT_REFRESH_SECRET as string;
-
-export const sessionLifeTime = refreshTokenMaxAge;
 
 const refreshBeforeExpiryMs = 30_000;
 

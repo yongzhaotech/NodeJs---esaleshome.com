@@ -571,6 +571,14 @@ const LANG_LABELS: LanguageLabels = {
 		en: "sign out",
 		cn: "退出"
 	},
+	c_host_shell: {
+		en: "Host Shell",
+		cn: "宿主应用"
+	},
+	c_signing_out: {
+		en: "Signing out...",
+		cn: "正在退出..."
+	},
 	c_forget_password: {
 		en: "forget password",
 		cn: "忘记密码"

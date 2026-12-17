@@ -5,7 +5,6 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync
 import { dirname, resolve } from "node:path";
 import { jwtConfig } from '../constants';
 import { hashSha256, type QueryResponse, mysql } from '.';
-import { createWithId as createSession, remove as deleteSession } from '../module/session';
 
 export type Tokens = {
     access_token?: string;
@@ -61,19 +60,13 @@ type SigningJwk = {
 type Account = {
     id: number | string;
     email: string;
-    password?: string;
     first_name: string;
     last_name: string;
     active: number | string;
     access_level: number | string;
-    last_sign_in?: string;
-
 }
 
-const confidentialize = (user: Account): void => {
-    delete user.password;
-    delete user.last_sign_in;
-};
+export type AuthenticatedAccount = Pick<Account, 'id' | 'email' | 'first_name' | 'last_name' | 'active' | 'access_level'>;
 
 const signingKeyPath = resolve(
     process.env.OIDC_SIGNING_PRIVATE_KEY_PATH || resolve(process.cwd(), 'file', 'oidc-signing-private.pem')
@@ -348,9 +341,6 @@ export const saveTokens = async (req: Request, res: Response, { access_token, re
         await mysql.executeStmt("delete from auth_tokens where session_id = ?", [previousSessionId]);
     }
 
-    // Save the session in the database with the associated account ID
-    confidentialize(account);
-    await createSession(sessionId, { user: account });
     // Set the session cookie with the new session ID, never expose access and refresh tokens in the cookie itself.
     return res.cookie("session_id", sessionId, jwtConfig.OPAQUE_SESSION_COOKIE_OPTIONS);
 };
@@ -464,6 +454,24 @@ export const getStoredTokens = async (sessionId?: string) => {
     }
 };
 
+export const getAuthenticatedAccount = async (sessionId?: string): Promise<AuthenticatedAccount | null> => {
+    const claims = await getStoredTokens(sessionId);
+    const subject = claims?.sub;
+    if (typeof subject !== 'string' || !/^\d+$/.test(subject)) {
+        return null;
+    }
+
+    const result = await mysql.executeQuery(
+        'SELECT id, email, first_name, last_name, active, access_level FROM user WHERE id = ? AND active = 1',
+        [subject]
+    );
+    if (result.error) {
+        return null;
+    }
+
+    return (result.data?.[0] as AuthenticatedAccount | undefined) ?? null;
+};
+
 export const deleteStoredTokens = async (sessionId: string) => {
     try {
         const tokensResult = await mysql.executeQuery("select", "auth_tokens", { session_id: sessionId });
@@ -487,7 +495,6 @@ export const deleteStoredTokens = async (sessionId: string) => {
         if (deleteAuthTokensResult.error) {
             return false;
         }
-        await deleteSession(sessionId);
         return true;
     } catch {
         return false;

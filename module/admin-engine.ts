@@ -301,7 +301,7 @@ const generateStaticContent = (req: Request, res: Response) => {
 				$js = $js.replace(/,$/, "");
 				$js += "];";
 				$js += "\n";
-				$js += `const static_vars = {inum:10,imb:7,menus:[{n:"c_account",a:"user-account",b:false},{n:"c_post",a:"post-ad",b:false},{n:"c_search",a:"search",b:true},{n:"c_edit",a:"find_visitor_ad",b:true},{n:"c_contact",a:"contact_us",b:true}]};`;
+				$js += `const static_vars = {inum:10,imb:7,menus:[{n:"c_account",a:"user-account",b:false},{n:"c_post",a:"post-ad",b:false},{n:"c_search",a:"search",b:true},{n:"c_contact",a:"contact_us",b:true}]};`;
 				$js += "\n";
 				$js += "export {page_vars as PageVars, static_vars as StaticVars};";
 

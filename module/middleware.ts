@@ -1,6 +1,6 @@
 'use strict';
 import type { NextFunction, Request, Response } from 'express';
-import { mysql as sql, getStoredTokens } from '../utils';
+import { mysql as sql, getAuthenticatedAccount, type AuthenticatedAccount } from '../utils';
 
 const LANG_LABELS = require('../js/language').label(),
 	content = require('../js/static-content'),
@@ -47,12 +47,11 @@ const checkPermission = async (req: MiddlewareRequest, res: Response, next: Next
 		auth = content.get('site_authenticate') as Record<string, AuthorizationRule>;
 
 	if (auth[page]) {
-		const sessionId = req.cookies.session_id;
-		const storedTokens = await getStoredTokens(sessionId);
-		const { access_level, sub: userId } = storedTokens ?? {};
+		const user: AuthenticatedAccount | null = res.locals.authenticatedAccount ?? await getAuthenticatedAccount(req.cookies.session_id);
 
-		if (access_level && userId) {
-			if (+access_level < +auth[page].access_level) {
+		if (user) {
+			res.locals.authenticatedAccount = user;
+			if (+user.access_level < +auth[page].access_level) {
 				res.send({ error: LANG_LABELS.no_permission[lang] });
 			} else if (auth[page].check_ad) {
 				Promise.resolve(sql.executeQuery('select user_id from advertise where id = ?', [req.body.aid || req.body.advertise_id || '']))
@@ -61,7 +60,7 @@ const checkPermission = async (req: MiddlewareRequest, res: Response, next: Next
 						let ad = promise.data && promise.data[0] || null;
 						if (ad === null) {
 							res.send({ error: LANG_LABELS.no_such_post[lang] });
-						} else if (+ad.user_id !== +userId) {
+						} else if (+ad.user_id !== +user.id) {
 							res.send({ error: LANG_LABELS.not_your_post[lang] });
 						} else {
 							next();
@@ -82,6 +81,17 @@ const checkPermission = async (req: MiddlewareRequest, res: Response, next: Next
 	}
 };
 
+const requireSignIn = async (req: MiddlewareRequest, res: Response, next: NextFunction) => {
+	const lang = getLanguage(req.cookies.lang),
+		user = await getAuthenticatedAccount(req.cookies.session_id);
+	if (!user) {
+		res.send({ sessionExpire: LANG_LABELS.not_sign_in[lang] });
+		return;
+	}
+	res.locals.authenticatedAccount = user;
+	next();
+};
+
 const accessControl = async (req: MiddlewareRequest, res: Response, next: NextFunction) => {
 	const origin = req.get('origin') ?? '';
 	res.append('Access-Control-Allow-Credentials', String(true));
@@ -99,3 +109,4 @@ const accessControl = async (req: MiddlewareRequest, res: Response, next: NextFu
 
 exports.accessControl = accessControl;
 exports.checkPermission = checkPermission;
+exports.requireSignIn = requireSignIn;

@@ -49,11 +49,9 @@ app.post('/advertise-detail', express.urlencoded({ extended: false }), adEngine.
 
 app.post('/search-advertise', express.urlencoded({ extended: false }), adEngine.search);
 
-app.post('/post-ad', upload.any(), adEngine.postAdvertise);
+app.post('/post-ad', middleWare.requireSignIn, upload.any(), adEngine.postAdvertise);
 
-app.post('/visitor-ad', upload.any(), adEngine.EditVisitorAdvertise);
-
-app.post('/edit-ad', upload.any(), middleWare.checkPermission, adEngine.EditAdvertise);
+app.post('/edit-ad', middleWare.requireSignIn, upload.any(), middleWare.checkPermission, adEngine.EditAdvertise);
 
 app.post('/generate-static-content', express.urlencoded({ extended: false }), middleWare.checkPermission, admin.generateStaticContent);
 
@@ -86,10 +84,6 @@ app.post('/fetch-user-ad', express.urlencoded({ extended: false }), middleWare.c
 app.post('/change-user-profile', express.urlencoded({ extended: false }), middleWare.checkPermission, userEngine.workUserData);
 
 app.post('/delete-user-advertise', express.urlencoded({ extended: false }), middleWare.checkPermission, userEngine.workUserData);
-
-app.post('/delete-visitor-advertise', express.urlencoded({ extended: false }), userEngine.workVisitorData);
-
-app.post('/fetch-visitor-ad', express.urlencoded({ extended: false }), userEngine.fetchVisitorAdvertise);
 
 app.post('/request', express.urlencoded({ extended: false }), server.request);
 
