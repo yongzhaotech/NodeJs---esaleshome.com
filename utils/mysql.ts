@@ -45,6 +45,7 @@ const sqlError = (error: QueryError): string[] => {
 
 class _Mysql {
     #_sql: Connection;
+    #_isConnected: boolean = false;
     handle: SqlHandle;
 
     constructor() {
@@ -59,6 +60,8 @@ class _Mysql {
         this.#_sql.connect(error => {
             if (error) {
                 logDatabaseError('MySQL connection failed', error);
+            } else {
+                this.#_isConnected = true;
             }
         });
 
@@ -69,6 +72,10 @@ class _Mysql {
                 }
             });
         }, 60000);
+    }
+
+    get isConnected(): boolean {
+        return this.#_isConnected;
     }
 
     #_fetch(stmt: string, bind: QueryValues): Promise<DatabaseResponse> {

@@ -203,6 +203,14 @@ router.get('/jwks', (_req, res) => {
 	});
 });
 
+router.get('/health', expressUrlEncoded, async (req, res) => {
+	if (sql.isConnected) {
+		res.set('Cache-Control', 'no-store').json({ status: 'ok' });
+	} else {
+		res.set('Cache-Control', 'no-store').status(500).json({ status: 'error' });
+	}
+});
+
 router.get('/authorize', (req, res) => {
 	const parsed = parseAuthorizationRequest(req.query as Record<string, unknown>);
 	if (!parsed.request) {
