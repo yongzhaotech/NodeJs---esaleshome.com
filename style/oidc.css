@@ -1,26 +1,27 @@
 body {
-	font: 16px sans-serif;
+	font: 1rem sans-serif;
 	max-width: 28rem;
 	margin: 1rem auto;
 	padding: 0 1rem;
 }
 
-button {
-	font: 16px sans-serif;
+button.submit {
+	font: 1rem sans-serif;
 	padding: 0.3rem;
 	margin: 0.3rem 0.1rem;
 	cursor: pointer;
 	border-radius: 4px;
-	color: white;
-	background-color: #007bff;
+	color: #ffffff;
+	background-color: #000000;
 	border: none;
+	width: 60%;
 }
 
 input {
-	font: 16px sans-serif;
+	font: 1rem sans-serif;
 	padding: 0.3rem;
 	margin-top: 0.3rem;
-	width: 80%;
+	width: 100%;
 	box-sizing: border-box;
 	border: 1px solid #ccc;
 	border-radius: 4px;
@@ -36,12 +37,12 @@ button.clickable {
 	color: blue;
 	background: none;
 	border: none;
-	width: 60%;
-	font: 16px sans-serif;
+	font: 1rem sans-serif;
 	padding: 0.3rem;
 	margin-top: 0.3rem;
 	text-align: left;
 	text-decoration: underline;
+	cursor: pointer;
 }
 
 p#error-message,
@@ -52,4 +53,15 @@ ul li.error {
 ul li.success {
 	color: green;
 	font-weight: bold;
+}
+
+dialog.sign-in {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	padding: 1rem;
+	max-width: 20rem;
+	border: 1px solid #ccc;
+	border-radius: 8px;
+	box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
 }

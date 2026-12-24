@@ -9,6 +9,7 @@ const errorMessage = document.getElementById('error-message');
 const confirmPassword = document.createElement('input');
 const firstName = document.createElement('input');
 const lastName = document.createElement('input');
+const ssoDialog = document.getElementById('sso-dialog');
 let message = null;
 
 const createParagraph = () => document.createElement('p');
@@ -129,6 +130,7 @@ const hit = async (uri) => {
 };
 
 const init = () => {
+	ssoDialog.showModal();
 	message = createMessage();
 
 	const extraFields = document.createDocumentFragment();
@@ -165,7 +167,8 @@ const init = () => {
 
 	const registerButton = document.createElement('button');
 	registerButton.type = 'button';
-	registerButton.textContent = 'Register and authorize';
+	registerButton.textContent = 'Register to sign in';
+	registerButton.classList.add('submit');
 
 	const extraFieldsContainer = document.createElement('div');
 	extraFieldsContainer.appendChild(extraFields);
