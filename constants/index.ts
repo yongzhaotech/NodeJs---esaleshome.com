@@ -76,5 +76,5 @@ export const Clients: Record<string, string> = {
     'nextjs-app': 'Next.js App',
     'react-app': 'React App',
     'micro-frontend-host': 'Micro Frontend Host',
-    'drones-app': 'React Drones App',
+    'drones-app': 'React Drones Tracking App',
 };
