@@ -18,6 +18,16 @@ interface ServerDrone {
 	isStale: boolean;
 }
 
+// --- Telemetry point structure for individual UAVs ---
+interface TelemetryPoint {
+  id: string;
+  lon: number;
+  lat: number;
+  alt: number;
+  lastSeen: number;
+  heading: number;
+}
+
 const fleet: ServerDrone[] = Array.from({ length: FLEET_SIZE }, (_, i) => {
 	const lonRatio = ((i * 73) % 100) / 100;
 	const latRatio = ((i * 137) % 100) / 100;
@@ -35,4 +45,17 @@ const fleet: ServerDrone[] = Array.from({ length: FLEET_SIZE }, (_, i) => {
 	};
 });
 
-export { FLEET_SIZE, BOUNDS, fleet, ServerDrone };
+// single drone
+const vLat = 0.01;
+const vLon = 0.02;
+
+const airplane: TelemetryPoint = {
+  id: "UAV-01",
+  lon: -79.3832, // Toronto
+  lat: 43.6532,
+  alt: 300,
+  lastSeen: 0,
+  heading: 0,
+};
+
+export { FLEET_SIZE, BOUNDS, fleet, airplane, vLat, vLon };

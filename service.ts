@@ -5,7 +5,12 @@ import { mysql as sql } from './utils';
 import oidcProvider from './module/oidc-provider';
 import http from 'http';
 import { WebSocketServer } from 'ws';
-import { BOUNDS, fleet } from './constants/drone';
+import { BOUNDS, fleet as planes, airplane as plane, vLat as vLatConst, vLon as vLonConst } from './constants/drone';
+
+const fleet = [...planes];
+const airplane = { ...plane };
+let vLat = vLatConst;
+let vLon = vLonConst;
 
 const cookieParser = require('cookie-parser'),
 	multer = require('multer'),
@@ -97,6 +102,7 @@ app.get('/advertise-list', express.urlencoded({ extended: false }), adEngine.get
 setInterval(() => {
 	if (wss.clients.size === 0) return;
 
+	// drones fleet simulation update
 	for (let i = 0; i < fleet.length; i++) {
 		const d = fleet[i];
 		if (d.isStale) continue;
@@ -117,10 +123,27 @@ setInterval(() => {
 		d.lat = nextLat;
 	}
 
+	// single airplane simulation update
+	if (airplane.lat + vLat < 43.6532 || airplane.lat + vLat > 60) {
+		// return back to Toronto when it reaches the latitude 60
+		vLat = -vLat;
+		vLon = -vLon;
+	}
+
+	const latRad = (airplane.lat * Math.PI) / 180;
+	const heading = Math.round(
+		((Math.atan2(vLon * Math.cos(latRad), vLat) * 180) / Math.PI + 360) %
+		360,
+	);
+	airplane.lon += vLon;
+	airplane.lat += vLat;
+	airplane.lastSeen = Date.now();
+	airplane.heading = heading;
+
 	// Send compact tuples [id, lon, lat, alt, isStale, heading] to minimize JSON payload size
 	// compute the clockwise compass bearing (0° = North, 90° = East) from (d.vLon, d.vLat) — adjusting vLon by Math.cos(lat) so angles stay accurate at Toronto's latitude (~43.7° N)—and append it as the 6th element
-	const payload = JSON.stringify({
-		type: 'TELEMETRY_FRAME',
+	const payload = JSON.stringify([{
+		type: 'MULTIPLE_DRONES_TELEMETRY',
 		ts: Date.now(),
 		tracks: fleet.map((d) => {
 			const latRad = (d.lat * Math.PI) / 180;
@@ -129,7 +152,11 @@ setInterval(() => {
 
 			return [d.id, d.lon, d.lat, d.alt, d.isStale ? 1 : 0, Math.round(heading)];
 		}),
-	});
+	}, {
+		type: 'SINGLE_DRONE_TELEMETRY',
+		ts: Date.now(),
+		tracks: [[airplane.id, airplane.lon, airplane.lat, airplane.alt, airplane.lastSeen, airplane.heading]],
+	}]);
 
 
 	for (const client of wss.clients) {
