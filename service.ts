@@ -3,6 +3,9 @@ import 'dotenv/config';
 import express, { type Express, type Router } from 'express';
 import { mysql as sql } from './utils';
 import oidcProvider from './module/oidc-provider';
+import http from 'http';
+import { WebSocketServer } from 'ws';
+import { BOUNDS, fleet } from './constants/drone';
 
 const cookieParser = require('cookie-parser'),
 	multer = require('multer'),
@@ -17,7 +20,12 @@ const cookieParser = require('cookie-parser'),
 	videoEngine = require('./module/video-engine'),
 	port = 88,
 	host = '127.0.0.1',
-	app: Express = express();
+	app: Express = express(),
+	serverInstance = http.createServer(app);
+
+const wss = new WebSocketServer({ server: serverInstance, path: '/ws' });
+
+const origins = new Set(process.env.ORIGINS_WHITELIST?.split(/\s+/) ?? []);
 
 // Trust only the local Nginx reverse proxy. Nginx validates Cloudflare's
 // CF-Connecting-IP header and forwards the resolved visitor IP in X-Forwarded-For.
@@ -85,4 +93,75 @@ app.post('/create-video', upload.any(), videoEngine.createVideo);
 
 app.get('/advertise-list', express.urlencoded({ extended: false }), adEngine.getlists);
 
-app.listen(port, host);
+// Single shared 20Hz broadcast loop (only runs while at least 1 client is connected)
+setInterval(() => {
+	if (wss.clients.size === 0) return;
+
+	for (let i = 0; i < fleet.length; i++) {
+		const d = fleet[i];
+		if (d.isStale) continue;
+
+		let nextLon = d.lon + d.vLon;
+		let nextLat = d.lat + d.vLat;
+
+		if (nextLon < BOUNDS.minLon || nextLon > BOUNDS.maxLon) {
+			d.vLon = -d.vLon;
+			nextLon = d.lon + d.vLon;
+		}
+		if (nextLat < BOUNDS.minLat || nextLat > BOUNDS.maxLat) {
+			d.vLat = -d.vLat;
+			nextLat = d.lat + d.vLat;
+		}
+
+		d.lon = nextLon;
+		d.lat = nextLat;
+	}
+
+	// Send compact tuples [id, lon, lat, alt, isStale] to minimize JSON payload size
+	const payload = JSON.stringify({
+		type: 'TELEMETRY_FRAME',
+		ts: Date.now(),
+		tracks: fleet.map((d) => [d.id, d.lon, d.lat, d.alt, d.isStale ? 1 : 0]),
+	});
+
+	for (const client of wss.clients) {
+		if (client.readyState === client.OPEN) {
+			client.send(payload);
+		}
+	}
+}, 50);
+
+// Handle WebSocket connections
+wss.on('connection', (ws, req) => {
+	const origin = req.headers.origin;
+	if (!origin || !origins.has(origin)) {
+		console.log('Connection from disallowed origin:', origin);
+		ws.close(1008, 'Origin not allowed');
+		return;
+	}
+
+	ws.on('message', (raw) => {
+		try {
+			const msg = JSON.parse(raw.toString());
+			// Two-way C2 command: toggle simulated packet loss from the React HUD
+			if (msg.type === 'SET_DEGRADED') {
+				const degraded = Boolean(msg.value);
+				fleet.forEach((drone, index) => {
+					drone.isStale = degraded && index % 7 === 0;
+				});
+			}
+		} catch {
+			// Ignore malformed client frames
+		}
+	});
+
+	ws.on('close', () => {
+		console.log('Client disconnected');
+	});
+
+	ws.on('error', (err) => {
+		console.error('WebSocket error:', err);
+	});
+});
+
+serverInstance.listen(port, host);

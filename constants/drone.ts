@@ -1,0 +1,38 @@
+// --- 20Hz UAV Fleet Telemetry Simulator ---
+const FLEET_SIZE = 200;
+// Tactical bounding box around Greater Toronto Area
+const BOUNDS = {
+	minLon: -79.65,
+	maxLon: -79.15,
+	minLat: 43.55,
+	maxLat: 43.85,
+};
+
+interface ServerDrone {
+	id: string;
+	lon: number;
+	lat: number;
+	alt: number;
+	vLon: number;
+	vLat: number;
+	isStale: boolean;
+}
+
+const fleet: ServerDrone[] = Array.from({ length: FLEET_SIZE }, (_, i) => {
+	const lonRatio = ((i * 73) % 100) / 100;
+	const latRatio = ((i * 137) % 100) / 100;
+	const angle = (i * 2.39996) % (Math.PI * 2);
+	const speed = 0.0004 + (i % 5) * 0.0001;
+
+	return {
+		id: `UAV-${String(i + 1).padStart(3, '0')}`,
+		lon: BOUNDS.minLon + lonRatio * (BOUNDS.maxLon - BOUNDS.minLon),
+		lat: BOUNDS.minLat + latRatio * (BOUNDS.maxLat - BOUNDS.minLat),
+		alt: 150 + (i % 10) * 45,
+		vLon: Math.cos(angle) * speed,
+		vLat: Math.sin(angle) * speed,
+		isStale: false,
+	};
+});
+
+export { FLEET_SIZE, BOUNDS, fleet, ServerDrone };

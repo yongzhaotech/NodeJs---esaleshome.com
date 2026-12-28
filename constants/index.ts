@@ -75,5 +75,6 @@ export const Auth: AuthStatusResponse = {
 export const Clients: Record<string, string> = {
     'nextjs-app': 'Next.js App',
     'react-app': 'React App',
-    'micro-frontend-host': 'Micro Frontend Host'
+    'micro-frontend-host': 'Micro Frontend Host',
+    'drones-app': 'React Drones App',
 };
