@@ -117,12 +117,20 @@ setInterval(() => {
 		d.lat = nextLat;
 	}
 
-	// Send compact tuples [id, lon, lat, alt, isStale] to minimize JSON payload size
+	// Send compact tuples [id, lon, lat, alt, isStale, heading] to minimize JSON payload size
+	// compute the clockwise compass bearing (0° = North, 90° = East) from (d.vLon, d.vLat) — adjusting vLon by Math.cos(lat) so angles stay accurate at Toronto's latitude (~43.7° N)—and append it as the 6th element
 	const payload = JSON.stringify({
 		type: 'TELEMETRY_FRAME',
 		ts: Date.now(),
-		tracks: fleet.map((d) => [d.id, d.lon, d.lat, d.alt, d.isStale ? 1 : 0]),
+		tracks: fleet.map((d) => {
+			const latRad = (d.lat * Math.PI) / 180;
+			const heading =
+				((Math.atan2(d.vLon * Math.cos(latRad), d.vLat) * 180) / Math.PI + 360) % 360;
+
+			return [d.id, d.lon, d.lat, d.alt, d.isStale ? 1 : 0, Math.round(heading)];
+		}),
 	});
+
 
 	for (const client of wss.clients) {
 		if (client.readyState === client.OPEN) {
