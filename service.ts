@@ -124,8 +124,8 @@ setInterval(() => {
 	}
 
 	// single airplane simulation update
-	if (airplane.lat + vLat < 43.6532 || airplane.lat + vLat > 60) {
-		// return back to Toronto when it reaches the latitude 60
+	if (airplane.lat + vLat < 43.6532 || airplane.lat + vLat > 62) {
+		// return back to Toronto when it reaches the latitude 62 - Greenland's southern tip
 		vLat = -vLat;
 		vLon = -vLon;
 	}
