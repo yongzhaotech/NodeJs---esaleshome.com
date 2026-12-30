@@ -5,7 +5,7 @@ import { mysql as sql } from './utils';
 import oidcProvider from './module/oidc-provider';
 import http from 'http';
 import { WebSocketServer } from 'ws';
-import { BOUNDS, fleet as planes, airplane as plane, vLat as vLatConst, vLon as vLonConst } from './constants/drone';
+import { BOUNDS, fleet as planes, airplane as plane, vLat as vLatConst, vLon as vLonConst, telemetryIntervalMs } from './constants/drone';
 
 const fleet = [...planes];
 const airplane = { ...plane };
@@ -123,8 +123,8 @@ setInterval(() => {
 		d.lat = nextLat;
 	}
 
-	// single airplane simulation update
-	if (airplane.lat + vLat < 43.6532 || airplane.lat + vLat > 62) {
+	// single airplane simulation update - bounce back when reaching latitude bounds (Toronto to Greenland's Nuuk)
+	if (airplane.lat + vLat < 43.6532 || airplane.lat + vLat > 64.1814) {
 		// return back to Toronto when it reaches the latitude 62 - Greenland's southern tip
 		vLat = -vLat;
 		vLon = -vLon;
@@ -164,7 +164,7 @@ setInterval(() => {
 			client.send(payload);
 		}
 	}
-}, 50);
+}, telemetryIntervalMs);
 
 // Handle WebSocket connections
 wss.on('connection', (ws, req) => {

@@ -59,4 +59,7 @@ const airplane: TelemetryPoint = {
   heading: 0,
 };
 
-export { FLEET_SIZE, BOUNDS, fleet, airplane, vLat, vLon };
+const telemetryHertz = 50;
+const telemetryIntervalMs = 1000 / telemetryHertz;
+
+export { FLEET_SIZE, BOUNDS, fleet, airplane, vLat, vLon, telemetryIntervalMs };
