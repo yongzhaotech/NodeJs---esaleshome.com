@@ -2,7 +2,6 @@ name: Deploy Auth & Telemetry Backend
 on:
   push:
     branches: [ master ]
-
 jobs:
   deploy:
     runs-on: self-hosted
@@ -10,9 +9,9 @@ jobs:
       - name: Pull, Build, and Restart
         shell: cmd
         run: |
-          Set-Location "$env:USERPROFILE\apps\auth-server"
+          cd /d "%USERPROFILE%\apps\auth-server"
           git fetch origin master
           git reset --hard origin/master
-          npm i
-          npm run build
-          pm2 restart auth-server --update-env
+          call npm i
+          call npm run build
+          call pm2 restart auth-server --update-env
