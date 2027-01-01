@@ -1,4 +1,4 @@
-// --- 20Hz UAV Fleet Telemetry Simulator ---
+// --- 50Hz UAV Fleet Telemetry Simulator ---
 const FLEET_SIZE = 200;
 
 // Tactical bounding box around Greater Toronto Area

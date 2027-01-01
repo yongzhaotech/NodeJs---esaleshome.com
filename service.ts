@@ -98,7 +98,7 @@ app.post('/create-video', upload.any(), videoEngine.createVideo);
 
 app.get('/advertise-list', express.urlencoded({ extended: false }), adEngine.getlists);
 
-// Single shared 20Hz broadcast loop (only runs while at least 1 client is connected)
+// Single shared 50Hz broadcast loop (only runs while at least 1 client is connected)
 setInterval(() => {
 	if (wss.clients.size === 0) return;
 
