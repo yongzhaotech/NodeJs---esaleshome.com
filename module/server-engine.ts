@@ -108,7 +108,7 @@ const request = (req: Request, res: Response): void => {
 						name: ad.name,
 						id: aid,
 						sender: sender,
-						domain: process.env.PUBLIC_SITE_DOMAIN || 'react.app.test',
+						domain: process.env.PUBLIC_SITE_DOMAIN || 'react.laoye-frontend.ca',
 						time: ad.create_time,
 						price: ad.currency ? LANG_LABELS[`currency_${ad.currency}`][lang] + helper.dollarValue(ad.price) : LANG_LABELS.c_free_offer[lang],
 						today: ad.today
@@ -171,7 +171,7 @@ const request = (req: Request, res: Response): void => {
 						time: ad.create_time,
 						price: ad.currency ? LANG_LABELS[`currency_${ad.currency}`][lang] + ad.price : '0.00',
 						message: helper.htmlParagraph(message),
-						domain: process.env.PUBLIC_SITE_DOMAIN || 'react.app.test',
+						domain: process.env.PUBLIC_SITE_DOMAIN || 'react.laoye-frontend.ca',
 						today: ad.today
 					})
 				}).then((response: MailResponse) => {

@@ -132,6 +132,8 @@ const renderLogin = (res: Response, request: AuthorizationRequest, errorMessage 
 <html lang="en">
 <head>
 	<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+	<!-- https://nodejs.org/static/images/favicons/favicon.png -->
+	<link rel="icon" type="image/x-icon" href="../style/favicon.png">
 	<link rel="stylesheet" href="../style/oidc.css">
 	<title>Single Sign-On</title>
 </head>
